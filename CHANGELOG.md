@@ -11,12 +11,18 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 ### Changed
 
+- **`engines.node` is `>=22.22.2 <23`** (was `>=22 <23`). `ini` 7.0.0 in the
+  lockfile needs `^22.22.2`, and `engine-strict=true` makes `npm ci` fail on an
+  older Node 22.
 - **The duplication check names the files it does not read.** jscpd drops a file
   over `maxLines` or `maxSize` without saying so; `npm run dupes` now lists
   those files first. Limits and exit codes are unchanged. (AFPP-319)
 
 ### Security
 
+- **The pre-push hook runs the fleet secret scan first.** It scans only the
+  commits being pushed, before `check:all` starts, and also covers tag-only
+  pushes, which skip `check:all`.
 - **The API image upgrades its Alpine packages when it is built**, like the `ui`
   and `widget` images (CVE-2026-124747 in busybox).
 - **The request log leaves out two more headers**, `X-Visitor-Session` and
