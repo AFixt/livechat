@@ -202,6 +202,42 @@ exceptions:
     expires: 2027-01-17
     status: active
 
+  - id: dep-glob-absolute-ignore-bypass
+    tool: osv-scanner
+    source: osv-scanner.toml (IgnoredVulns)
+    rules:
+      - GHSA-c6wh-w8c3-cv3g
+    owner: "@AFixt/security"
+    reason: >-
+      glob below 14.0.6 skips an absolute `ignore` pattern when `root` or `cwd`
+      is also passed. Medium, and needs a caller relying on such a pattern to
+      keep files out; js-beautify globs repo paths from the CLI only. 14.0.6
+      fixes it, but api > sequelize-cli 6.6.5 (latest, checked 2026-12-14) pins
+      js-beautify 1.15.4 exactly, on glob ^10.4.2. Same blocker as
+      dep-glob-abort-signal-traversal.
+    added: 2026-12-14
+    # Aligned with osv-scanner.toml `ignoreUntil = 2027-01-17`.
+    expires: 2027-01-17
+    status: active
+
+  - id: dep-minimatch-escape-mismatch
+    tool: osv-scanner
+    source: osv-scanner.toml (IgnoredVulns)
+    rules:
+      - GHSA-c859-jr93-m5j4
+    owner: "@AFixt/security"
+    reason: >-
+      minimatch 7.4.0 to below 11.0.8: escape() output can match more or less
+      than the literal. Medium, and needs untrusted input passed through
+      escape(); patterns here come from repo config and CLI calls. 11.0.8 fixes
+      it, but sequelize-cli's exact js-beautify pin holds editorconfig and glob
+      on minimatch 9 (checked 2026-12-14), and a forced override is unsafe for
+      the reason in dep-minimatch-pattern-amplification.
+    added: 2026-12-14
+    # Aligned with osv-scanner.toml `ignoreUntil = 2027-01-17`.
+    expires: 2027-01-17
+    status: active
+
   # --- container / Dockerfile / IaC scanning (ADR-0016, issue #60) --------
   # The nginx-image non-root deferral is one decision expressed in three tool
   # configs (Hadolint DL3002, Trivy AVD-DS-0002, Checkov CKV_DOCKER_3); each is
