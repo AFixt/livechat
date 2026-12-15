@@ -64,3 +64,31 @@ ignoreUntil = 2027-01-17
 # it needs an attacker-controlled pattern; the patterns here come from repo
 # config and CLI calls, and no request data reaches them.
 reason = "Needs an attacker-controlled glob pattern, none reach minimatch here; sonarjs, markdownlint-cli and sequelize-cli's js-beautify (all latest) still reject 11.x. Re-checked 2026-11-17."
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-01-17
+# glob below 14.0.6 (medium): an absolute `ignore` pattern is silently skipped
+# when `root` or `cwd` is also passed. Fixed in 14.0.6, but the production copy
+# cannot take it (checked 2026-12-14): api > sequelize-cli 6.6.5 (still latest)
+# pins js-beautify 1.15.4 exactly, which wants glob ^10.4.2. The dev copies are
+# read-package-json's glob 10.5.0 and @afixt/usecase-runner's glob 13.0.6.
+# Same blocker as GHSA-3g3m above: forcing glob 14 is a major the dependents
+# have not adopted. Exploiting it needs a caller relying on an absolute ignore
+# pattern to keep files out; js-beautify globs repo paths from the CLI only,
+# and no request data reaches it.
+reason = "Needs a caller relying on an absolute ignore pattern, none here; sequelize-cli (latest) pins js-beautify on glob 10. Checked 2026-12-14."
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-01-17
+# minimatch 7.4.0 to below 11.0.8 (medium): minimatch.escape() output can match
+# more or less than the literal string. Fixed in 11.0.8, but the production
+# copies cannot take it (checked 2026-12-14): minimatch 9.0.9 comes in through
+# api > sequelize-cli 6.6.5 (latest) > js-beautify 1.15.4 (exact pin) >
+# editorconfig 1.0.7 and glob 10.5.0. Dev copies (10.2.5, 9.0.9) sit under the
+# same consumers as GHSA-g3hv above, which still reject 11.x, and a forced
+# override is unsafe for the reason given there (11.x drops makeRe()).
+# Exploiting it needs code that escapes untrusted input with escape() and then
+# matches on it; the patterns here come from repo config and CLI calls.
+reason = "Needs untrusted input passed through minimatch.escape(), none here; sequelize-cli's js-beautify (latest) holds editorconfig and glob on minimatch 9. Checked 2026-12-14."
