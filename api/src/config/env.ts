@@ -1,6 +1,8 @@
 import { config as loadDotenv } from 'dotenv';
 import { bool, cleanEnv, host, makeValidator, num, port, str, url } from 'envalid';
 
+import { assertSecureTransport } from './transport-security.js';
+
 /**
  * Envalid validator for a strictly positive number of hours. Guards the
  * visitor-session TTLs: `0` would expire every session on first contact
@@ -41,6 +43,16 @@ const envSpec = {
 
   REDIS_HOST: host(),
   REDIS_PORT: port({ default: 6379 }),
+  // Require TLS on the Redis connection (managed Redis serves `rediss://`).
+  // Off by default so local docker-compose (plaintext) works; set
+  // REDIS_TLS=true in production. REDIS_TLS_CA carries the provider's CA
+  // certificate as PEM so the server certificate can be verified.
+  REDIS_TLS: bool({ default: false }),
+  REDIS_TLS_CA: str({ default: '' }),
+  // Explicit, loud opt-out of the production TLS requirement for DB + Redis,
+  // for a self-hosted stack whose backends sit on a private network with no
+  // TLS (docker-compose.prod.yml). Never set on App Platform.
+  ALLOW_PLAINTEXT_BACKENDS: bool({ default: false }),
 
   JWT_ACCESS_SECRET: str(),
   JWT_REFRESH_SECRET: str(),
@@ -125,5 +137,7 @@ export function loadEnv(): ReturnType<typeof cleanEnv<typeof envSpec>> {
   // values into tests and make them pass or fail based on an untracked file.
   const nodeEnv = process.env.NODE_ENV;
   if (nodeEnv !== 'production' && nodeEnv !== 'test') loadDotenv();
-  return cleanEnv(process.env, envSpec);
+  const env = cleanEnv(process.env, envSpec);
+  assertSecureTransport(env);
+  return env;
 }

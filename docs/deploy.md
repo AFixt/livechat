@@ -47,6 +47,17 @@ doctl apps create-deployment <APP_ID>
 curl -s https://api.livechat.afixt.com/api/v1/health
 ```
 
+### TLS to the database and Redis
+
+In production the API refuses to start unless `DB_SSL=true` and `REDIS_TLS=true`
+(`api/src/config/transport-security.ts`). Certificates are always verified. The
+managed clusters use the provider's own CA, so before the first deploy set
+`DB_SSL_CA` and `REDIS_TLS_CA` (SECRET rows in `.do/app.yaml`) to each cluster's
+CA certificate PEM from the DigitalOcean control panel. The `migrate` and
+`seed-first-tenant` jobs use `DB_SSL` / `DB_SSL_CA` too. A self-hosted stack
+whose backends have no TLS must set `ALLOW_PLAINTEXT_BACKENDS=true`
+(`docker-compose.prod.yml` does); never set it on App Platform.
+
 ### Post-deploy verification
 
 After every deploy that changes the edge/TLS configuration (and at least once

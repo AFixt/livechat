@@ -49,8 +49,18 @@ services:
       - { key: DB_NAME, value: "${db.DATABASE}" }
       - { key: DB_USER, value: "${db.USERNAME}" }
       - { key: DB_PASS, value: "${db.PASSWORD}", type: SECRET }
+      # TLS to the managed MySQL is mandatory in production (#217); the API
+      # refuses to boot without it. Set DB_SSL_CA to the cluster CA PEM in App
+      # Platform — never commit it here.
+      - { key: DB_SSL, value: "true" }
+      - { key: DB_SSL_CA, value: "", type: SECRET }
       - { key: REDIS_HOST, value: "${redis.HOSTNAME}" }
       - { key: REDIS_PORT, value: "${redis.PORT}" }
+      # TLS to the managed Redis is mandatory in production (#217); the API
+      # refuses to boot without it. Set REDIS_TLS_CA to the cluster CA PEM in
+      # App Platform — never commit it here.
+      - { key: REDIS_TLS, value: "true" }
+      - { key: REDIS_TLS_CA, value: "", type: SECRET }
       - { key: JWT_ACCESS_SECRET, value: "", type: SECRET }
       - { key: JWT_REFRESH_SECRET, value: "", type: SECRET }
       - { key: COOKIE_SECRET, value: "", type: SECRET }
@@ -116,6 +126,11 @@ jobs:
       - { key: DB_NAME, value: "${db.DATABASE}" }
       - { key: DB_USER, value: "${db.USERNAME}" }
       - { key: DB_PASS, value: "${db.PASSWORD}", type: SECRET }
+      # TLS to the managed MySQL is mandatory in production (#217); the API
+      # refuses to boot without it. Set DB_SSL_CA to the cluster CA PEM in App
+      # Platform — never commit it here.
+      - { key: DB_SSL, value: "true" }
+      - { key: DB_SSL_CA, value: "", type: SECRET }
 
   # One-off — run manually via `doctl apps create-deployment` with this job
   # enabled, then set `instance_count: 0` in a PR to disable.
@@ -132,6 +147,11 @@ jobs:
       - { key: DB_NAME, value: "${db.DATABASE}" }
       - { key: DB_USER, value: "${db.USERNAME}" }
       - { key: DB_PASS, value: "${db.PASSWORD}", type: SECRET }
+      # TLS to the managed MySQL is mandatory in production (#217); the API
+      # refuses to boot without it. Set DB_SSL_CA to the cluster CA PEM in App
+      # Platform — never commit it here.
+      - { key: DB_SSL, value: "true" }
+      - { key: DB_SSL_CA, value: "", type: SECRET }
       - { key: FIRST_TENANT_SLUG, value: "afixt" }
       - { key: FIRST_TENANT_NAME, value: "AFixt" }
       - { key: FIRST_ADMIN_EMAIL, value: "", type: SECRET }
