@@ -14,7 +14,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "semver": "7.7.4",
+    "semver": "7.8.6",
     "typescript": "5.7.2",
     "vite": "7.3.7",
     "vitest": "4.1.12"

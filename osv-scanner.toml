@@ -3,32 +3,6 @@
 # which is the point (no silent, permanent suppression).
 
 [[IgnoredVulns]]
-id = "GHSA-jmr9-qjv8-65gv"
-ignoreUntil = 2027-02-17
-# extract-zip 2.0.1 (CVSS 8.6). No fixed version exists — 2.0.1 is still the
-# latest published release, and osv reports the advisory as `last_affected:
-# 2.0.1` with no `fixed` event (re-checked 2026-11-17). Dev-only: ui >
-# @size-limit/preset-app > @size-limit/time > estimo, whose puppeteer-core
-# 24.22.0 and find-chrome-bin 2.0.4 both pin @puppeteer/browsers 2.10.10
-# exactly. estimo 3.0.5 and find-chrome-bin 2.0.4 are both still the latest
-# releases, and @puppeteer/browsers 2.13.2 (the newest 2.x) still depends on
-# extract-zip ^2.0.1. Only @puppeteer/browsers 3.x drops it, and forcing a
-# major onto two exact pins is not a safe override. Never in the production
-# api/ui/widget runtime. Tracked in #51. Revisit at ignoreUntil: adopt a fixed
-# extract-zip, or an estimo that moves to @puppeteer/browsers 3.x.
-reason = "No fixed version published (2.0.1 is latest, re-checked 2026-11-17); dev-only via estimo, whose deps pin @puppeteer/browsers 2.10.10 exactly. Tracked in #51."
-
-[[IgnoredVulns]]
-id = "GHSA-7pqw-9j4j-h8q3"
-ignoreUntil = 2027-02-17
-# extract-zip 2.0.1: arbitrary file write through symlink archive entries. Same
-# package, flaw class (CWE-22), path and lack of a fix as GHSA-jmr9 above
-# (re-checked 2026-11-17). The only archive extracted on that path is the
-# Chrome build @puppeteer/browsers downloads for estimo — not attacker-supplied
-# input. Tracked in #51.
-reason = "No fixed version published (2.0.1 is latest, re-checked 2026-11-17); dev-only via estimo extracting Google's Chrome download, not in production runtime. Tracked in #51."
-
-[[IgnoredVulns]]
 id = "GHSA-3g3m-2fjr-6pw4"
 ignoreUntil = 2027-01-17
 # glob 9.0.0-14.0.1 (medium): an aborted walk keeps traversing in the background.
