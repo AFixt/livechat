@@ -75,6 +75,9 @@ services:
       DB_PASS: ${DB_PASS}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      # DB + Redis sit on this stack's private network without TLS. The API
+      # refuses to start in production otherwise (#217); opt out explicitly.
+      ALLOW_PLAINTEXT_BACKENDS: "true"
       APP_URL: ${APP_URL}
       API_URL: ${API_URL}
       WIDGET_URL: ${WIDGET_URL}
