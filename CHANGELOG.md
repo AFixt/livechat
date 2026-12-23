@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
+## [Unreleased]
+
+### Changed
+
+- **The duplication check names the files it does not read.** jscpd drops a file
+  over `maxLines` or `maxSize` without saying so; `npm run dupes` now lists
+  those files first. Limits and exit codes are unchanged. (AFPP-261)
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
