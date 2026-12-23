@@ -139,8 +139,8 @@ exceptions:
 
   # --- dependency advisories (scripts/npm-audit.sh + osv-scanner.toml) ----
   - id: dep-extract-zip-symlink-traversal
-    tool: npm-audit, osv-scanner
-    source: scripts/npm-audit.sh (ALLOW) + osv-scanner.toml (IgnoredVulns)
+    tool: npm-audit
+    source: scripts/npm-audit.sh (ALLOW)
     rules:
       - GHSA-jmr9-qjv8-65gv
       - GHSA-7pqw-9j4j-h8q3
@@ -158,7 +158,8 @@ exceptions:
       production runtime; the only archive it extracts is Google's Chrome
       download.
     added: 2026-08-15
-    # Aligned with osv-scanner.toml `ignoreUntil = 2027-02-17`.
+    # osv-scanner ignores removed 2026-12-16: the production-only osv scan never
+    # sees this dev-only package, so osv reported them unused.
     expires: 2027-02-17
     status: active
     issue: 51
