@@ -40,20 +40,6 @@ ignoreUntil = 2027-01-17
 reason = "Needs an attacker-controlled glob pattern, none reach minimatch here; sonarjs, markdownlint-cli and sequelize-cli's js-beautify (all latest) still reject 11.x. Re-checked 2026-11-17."
 
 [[IgnoredVulns]]
-id = "GHSA-c6wh-w8c3-cv3g"
-ignoreUntil = 2027-01-17
-# glob below 14.0.6 (medium): an absolute `ignore` pattern is silently skipped
-# when `root` or `cwd` is also passed. Fixed in 14.0.6, but the production copy
-# cannot take it (checked 2026-12-14): api > sequelize-cli 6.6.5 (still latest)
-# pins js-beautify 1.15.4 exactly, which wants glob ^10.4.2. The dev copies are
-# read-package-json's glob 10.5.0 and @afixt/usecase-runner's glob 13.0.6.
-# Same blocker as GHSA-3g3m above: forcing glob 14 is a major the dependents
-# have not adopted. Exploiting it needs a caller relying on an absolute ignore
-# pattern to keep files out; js-beautify globs repo paths from the CLI only,
-# and no request data reaches it.
-reason = "Needs a caller relying on an absolute ignore pattern, none here; sequelize-cli (latest) pins js-beautify on glob 10. Checked 2026-12-14."
-
-[[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
 ignoreUntil = 2027-01-17
 # minimatch 7.4.0 to below 11.0.8 (medium): minimatch.escape() output can match
