@@ -1,6 +1,6 @@
 {
   "name": "livechat-root",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
@@ -19,7 +19,7 @@
     "zod": "4.6.7",
     "vite": "7.3.7",
     "@babel/core": "^7.29.6",
-    "basic-ftp": "^6.2.1",
+    "basic-ftp": "^6.2.4",
     "brace-expansion@^5.0.0": "^5.0.12",
     "brace-expansion@^1.0.0": "^1.1.21",
     "brace-expansion@^2.0.0": "^2.1.7",
@@ -35,25 +35,27 @@
     "nanoid@^5.0.0": "^5.1.16",
     "postcss": "^8.5.23",
     "qs": "^6.16.0",
-    "react-router": "7.18.2",
-    "react-router-dom": "7.18.2",
+    "react-router": "7.18.7",
+    "react-router-dom": "7.18.7",
     "shell-quote": "^1.8.4",
     "socket.io-parser": "^4.2.7",
     "undici": "^7.29.1",
     "uuid@^13.0.0": "^13.0.1",
-    "ws": "^8.21.0",
+    "ws": "^8.23.1",
     "yaml@^2.0.0": "^2.8.3",
     "sequelize": {
       "uuid": "^11.1.1"
     },
-    "engine.io": "^6.6.10",
+    "engine.io": "^6.6.13",
     "browserslist": "^4.28.7",
     "postcss-selector-parser": "^7.1.3",
     "katex": "^0.18.2",
     "markdownlint-cli": {
       "js-yaml": "^5.4.1",
       "smol-toml": "^1.9.0"
-    }
+    },
+    "cross-spawn@^6.0.0": "^6.0.10",
+    "cross-spawn@^7.0.0": "^7.1.2"
   },
   "scripts": {
     "prepare": "husky || true",
@@ -102,7 +104,7 @@
     "lhci": "lhci autorun",
     "load": "artillery run scripts/load/visitor-burst.yml",
     "security:audit": "bash scripts/npm-audit.sh",
-    "security:osv": "osv-scanner --lockfile=package-lock.json",
+    "security:osv": "bash scripts/osv-production.sh",
     "security:semgrep": "bash scripts/semgrep.sh",
     "security:secrets": "bash scripts/secret-scan.sh verified",
     "security:secrets:suspected": "bash scripts/secret-scan.sh suspected",
@@ -112,6 +114,7 @@
     "security:exceptions": "bash scripts/check-exceptions.sh",
     "security:report": "bash scripts/security-report.sh",
     "security:api-fuzz": "bash scripts/api-fuzz.sh",
+    "security:zap": "bash scripts/zap-baseline.sh",
     "security:hadolint": "bash scripts/hadolint.sh",
     "security:trivy": "bash scripts/trivy.sh",
     "security:trivy:image": "bash scripts/trivy-image.sh",
