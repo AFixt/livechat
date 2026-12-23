@@ -27,15 +27,17 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
   (GHSA-37g9-w4hg-h9qr), `cross-spawn` 7.1.2 and 6.0.10 (GHSA-ghv9-86vm-4v8m,
   GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), `i18next` 26.7.2 in `ui`
   (GHSA-6jcc-5g8w-32mx), `semver` 7.8.6 in `shared` (GHSA-rfgr-cjwv-66j6), and
-  `basic-ftp` 6.2.4 or later (GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr, dev
-  only). ([#206], [#222], [#223], [#226])
+  `basic-ftp` 6.2.6 (GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr, dev only).
+  ([#206], [#222], [#223])
 
 ### Changed
 
 - `security:audit` and `security:osv` check production dependencies only. The
   reasons are in ADR 0022. ([#206])
-- Security exceptions are reviewed: the expired ones are renewed or removed, and
-  those that no longer match a dependency are retired. ([#206], [#223], [#226])
+- Security exceptions are reviewed: the ones still needed are renewed, one is
+  added for `minimatch` (GHSA-c859-jr93-m5j4), and those for dev-only packages
+  are retired, because the gates no longer cover them. ([#206], [#222], [#223],
+  [#226])
 
 ### Fixed
 
