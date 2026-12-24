@@ -24,7 +24,7 @@ gates:
     npm: security:audit
     blocks_at: high # high + critical fail; moderate/low are informational
     warns_at: [moderate, low]
-    allowlist: scripts/npm-audit.sh (ALLOW) — mirrored in osv-scanner.toml
+    allowlist: scripts/npm-audit.sh (ALLOW)
     scope: production # `--omit=dev`; fleet ruling 2026-11-17
     gated: true
 

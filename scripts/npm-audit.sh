@@ -16,25 +16,13 @@
 # reached only through lint/build tooling) otherwise blocked every push, develop
 # included, with nothing in this repository able to clear it.
 #
-# Keep this list in lockstep with osv-scanner.toml.
+# When a package here is also ignored in osv-scanner.toml, keep the two entries
+# consistent, and catalogue both in security/exceptions.yaml.
 set -euo pipefail
 
-# Accepted advisories — id → why + review date.
-#   GHSA-jmr9-qjv8-65gv  extract-zip 2.0.1 unvalidated symlink path traversal.
-#     No fixed version exists (2.0.1 is still the latest published release,
-#     re-checked 2026-11-17). Dev-only: ui > @size-limit/time > estimo, whose
-#     puppeteer-core 24.22.0 and find-chrome-bin 2.0.4 both pin
-#     @puppeteer/browsers 2.10.10 exactly — never in the production
-#     api/ui/widget runtime. Tracked in #51. Revisit 2027-02-17: adopt a fixed
-#     extract-zip once one ships, or an estimo on @puppeteer/browsers 3.x.
-#   GHSA-7pqw-9j4j-h8q3  extract-zip 2.0.1 arbitrary file write through symlink
-#     archive entries. Same package, same flaw class (CWE-22), same path in, same
-#     lack of a fix as the entry above. The only archive extracted on that path
-#     is the Chrome build @puppeteer/browsers downloads for estimo, not
-#     attacker-supplied input. @puppeteer/browsers 3.x drops extract-zip, but
-#     find-chrome-bin and estimo's puppeteer-core both pin 2.10.10 exactly.
-#     Tracked in #51; same review date.
-export ALLOW="GHSA-jmr9-qjv8-65gv,GHSA-7pqw-9j4j-h8q3"
+# Accepted advisories — comma-separated ids, each with a reason and a review date
+# in a comment here. None at present.
+export ALLOW=""
 
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
