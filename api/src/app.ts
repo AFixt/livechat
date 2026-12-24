@@ -53,6 +53,13 @@ export function createApp(deps: AppDeps): Express {
   app.set('trust proxy', 1);
 
   app.use(helmet());
+  // Nothing this server returns may be stored: responses carry session, visitor
+  // and tenant data, and errors must not be cached (#225). A route that is safe
+  // to cache must set its own Cache-Control.
+  app.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   // Console routes keep the strict single-origin (APP_URL) policy; widget-facing
   // routes reflect the requesting origin when it belongs to a tenant's
   // allowed_origins, so the embeddable widget works cross-site (#74).
