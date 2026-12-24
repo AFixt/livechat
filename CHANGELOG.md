@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
+## [Unreleased]
+
+### Security
+
+- **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
