@@ -5,6 +5,8 @@ export default defineConfig({
     include: ['tests/**/*.test.ts', 'src/**/*.test.ts'],
     environment: 'node',
     globals: true,
+    // Keeps supertest off the wildcard address; see the file for why.
+    setupFiles: ['tests/support/loopback.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
