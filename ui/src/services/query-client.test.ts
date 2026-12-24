@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../store/auth.js';
+import { useAvailabilityStore } from '../store/availability.js';
 import { useChatsStore } from '../store/chats.js';
+import { useConnectionStore } from '../store/connection.js';
 
 import { buildQueryClient } from './query-client.js';
 import { disconnectStaffSocket } from './socket.js';
@@ -24,13 +26,19 @@ const seed = () => {
   signIn('a');
   client.setQueryData(['users', null], [{ id: 'private-to-a' }]);
   useChatsStore.getState().upsertChat({ id: 'chat-of-a' });
+  useAvailabilityStore.getState().setStatus('away');
   return client;
 };
 
 describe('buildQueryClient session isolation', () => {
   beforeEach(() => {
     useAuthStore.getState().clear();
-    vi.mocked(disconnectStaffSocket).mockClear();
+    // A real disconnect fires the mounted console's `disconnect` listener at once.
+    vi.mocked(disconnectStaffSocket)
+      .mockReset()
+      .mockImplementation(() => {
+        useConnectionStore.getState().setStatus('reconnecting');
+      });
   });
 
   it.each([
@@ -53,6 +61,8 @@ describe('buildQueryClient session isolation', () => {
 
     expect(client.getQueryData(['users', null])).toBeUndefined();
     expect(useChatsStore.getState().chats).toEqual({});
+    expect(useAvailabilityStore.getState().status).toBe('unknown');
+    expect(useConnectionStore.getState().status).toBe('connected');
     expect(disconnectStaffSocket).toHaveBeenCalled();
   });
 

@@ -53,8 +53,8 @@ export function createApp(deps: AppDeps): Express {
   app.set('trust proxy', 1);
 
   app.use(helmet());
-  // Nothing this server returns may be stored: responses carry session, visitor
-  // and tenant data, and errors must not be cached (#225). A route that is safe
+  // No Express response may be stored: responses carry session, visitor and
+  // tenant data, and errors must not be cached (#225). A route that is safe
   // to cache must set its own Cache-Control.
   app.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');

@@ -12,6 +12,9 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 ### Security
 
 - **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).
+- **API responses are sent with `Cache-Control: no-store`.** ([#225])
+- **The console drops the previous user's in-memory data** and disconnects the
+  staff socket on logout, forced sign-out and account switch. ([#225])
 
 ## [0.5.0] - 2026-12-23
 
@@ -1268,4 +1271,5 @@ had never carried any of it. The product is pre-1.0 and not yet deployed.
 [#212]: https://github.com/AFixt/livechat/issues/212
 [#222]: https://github.com/AFixt/livechat/pull/222
 [#223]: https://github.com/AFixt/livechat/pull/223
+[#225]: https://github.com/AFixt/livechat/issues/225
 [#226]: https://github.com/AFixt/livechat/pull/226
