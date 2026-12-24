@@ -48,7 +48,7 @@ Test.prototype.end = function (this: Pending, fn?: EndCallback) {
   if (server === undefined) return end.call(this, fn);
   const send = (): void => {
     const { port } = server.address() as AddressInfo;
-    this.url = this.url.replace('//127.0.0.1:0/', `//127.0.0.1:${port.toString()}/`);
+    this.url = this.url.replace('//127.0.0.1:0', `//127.0.0.1:${port.toString()}`);
     end.call(this, fn);
   };
   // An earlier request on the same agent may have closed the server.

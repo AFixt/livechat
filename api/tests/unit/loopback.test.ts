@@ -2,8 +2,13 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
 import type { RequestListener, Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 
-const app: RequestListener = (req, res) => res.end(req.socket.localAddress);
+/** Answers with the address its server is bound to. */
+const app: RequestListener = (req, res) => {
+  const { server } = req.socket as unknown as { server: Server };
+  res.end((server.address() as AddressInfo).address);
+};
 
 /** The server supertest opened for a request. */
 const serverOf = (pending: request.Test): Server =>
@@ -19,9 +24,12 @@ describe('supertest server', () => {
 
     const res = await pending;
 
-    // A wildcard bind reports the same connection as `::ffff:127.0.0.1`.
     expect(res.text).toBe('127.0.0.1');
     expect(serverOf(pending).listening).toBe(false);
+  });
+
+  it.each(['', '?a=1'])('serves the path "%s", which has no slash', async (path) => {
+    expect((await request(app).get(path)).text).toBe('127.0.0.1');
   });
 
   it('serves two requests made together on one agent, which shares a server', async () => {
