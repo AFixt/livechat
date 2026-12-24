@@ -49,7 +49,7 @@ const envSpec = {
   // certificate as PEM so the server certificate can be verified.
   REDIS_TLS: bool({ default: false }),
   REDIS_TLS_CA: str({ default: '' }),
-  // Explicit, loud opt-out of the production TLS requirement for DB + Redis,
+  // Explicit opt-out of the production TLS requirement for DB + Redis,
   // for a self-hosted stack whose backends sit on a private network with no
   // TLS (docker-compose.prod.yml). Never set on App Platform.
   ALLOW_PLAINTEXT_BACKENDS: bool({ default: false }),

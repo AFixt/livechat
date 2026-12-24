@@ -24,12 +24,13 @@ const REQUIRED_ENV: Record<string, string> = {
 };
 
 const REQUIRED_KEYS = Object.keys(REQUIRED_ENV);
+const TRANSPORT_KEYS = ['DB_SSL', 'REDIS_TLS', 'ALLOW_PLAINTEXT_BACKENDS'];
 
 let savedEnv: Record<string, string | undefined>;
 
 beforeEach(() => {
   savedEnv = {};
-  for (const key of REQUIRED_KEYS) savedEnv[key] = process.env[key];
+  for (const key of [...REQUIRED_KEYS, ...TRANSPORT_KEYS]) savedEnv[key] = process.env[key];
   savedEnv['NODE_ENV'] = process.env['NODE_ENV'];
 });
 
@@ -105,7 +106,7 @@ describe('loadEnv', () => {
     ['both', {}, ['DB_SSL=true', 'REDIS_TLS=true']],
   ])('refuses to boot in production when %s is not enabled (#217)', async (_name, tls, named) => {
     for (const [key, value] of Object.entries(REQUIRED_ENV)) process.env[key] = value;
-    for (const key of ['DB_SSL', 'REDIS_TLS', 'ALLOW_PLAINTEXT_BACKENDS']) {
+    for (const key of TRANSPORT_KEYS) {
       Reflect.deleteProperty(process.env, key);
     }
     Object.assign(process.env, tls);
@@ -124,7 +125,6 @@ describe('loadEnv', () => {
 
     const { loadEnv } = await import('./env.js');
     expect(() => loadEnv()).not.toThrow();
-    Reflect.deleteProperty(process.env, 'ALLOW_PLAINTEXT_BACKENDS');
   });
 
   it('does not require TLS outside production (#217)', async () => {
