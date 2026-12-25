@@ -13,7 +13,7 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 - **The duplication check names the files it does not read.** jscpd drops a file
   over `maxLines` or `maxSize` without saying so; `npm run dupes` now lists
-  those files first. Limits and exit codes are unchanged. (AFPP-261)
+  those files first. Limits and exit codes are unchanged. (AFPP-319)
 
 ### Security
 
