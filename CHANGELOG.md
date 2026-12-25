@@ -9,6 +9,12 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The duplication check names the files it does not read.** jscpd drops a file
+  over `maxLines` or `maxSize` without saying so; `npm run dupes` now lists
+  those files first. Limits and exit codes are unchanged. (AFPP-319)
+
 ### Security
 
 - **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).
