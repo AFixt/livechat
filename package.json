@@ -82,7 +82,7 @@
     "stylelint:fix": "stylelint \"**/*.{css,scss}\" --allow-empty-input --fix",
     "markdownlint": "markdownlint \"**/*.md\"",
     "markdownlint:fix": "markdownlint --fix \"**/*.md\"",
-    "dupes": "jscpd",
+    "dupes": "bash scripts/cpd-skipped.sh && jscpd",
     "links": "bash scripts/link-check.sh",
     "test": "npm-run-all -s test:shared test:api test:ui test:widget",
     "test:shared": "npm --workspace shared run test",
