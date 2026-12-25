@@ -9,9 +9,19 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The duplication check names the files it does not read.** jscpd drops a file
+  over `maxLines` or `maxSize` without saying so; `npm run dupes` now lists
+  those files first. Limits and exit codes are unchanged. (AFPP-319)
+
 ### Security
 
 - **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).
+- **`ws` 8.23.1 → 8.23.4** (GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w, denial
+  of service). Socket.IO uses it for every WebSocket connection.
+- **`vite` 7.3.7 → 7.3.8** (GHSA-p4f5-76q4-ffq7, code execution through a
+  development server that is reachable from the network). Development only.
 - **API responses are sent with `Cache-Control: no-store`.** ([#225])
 - **The console drops the previous user's in-memory data** and disconnects the
   staff socket on logout, forced sign-out and account switch. ([#225])

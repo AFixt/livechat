@@ -17,7 +17,7 @@
   ],
   "overrides": {
     "zod": "4.6.7",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "@babel/core": "^7.29.6",
     "basic-ftp": "^6.2.4",
     "brace-expansion@^5.0.0": "^5.0.12",
@@ -41,7 +41,7 @@
     "socket.io-parser": "^4.2.7",
     "undici": "^7.29.1",
     "uuid@^13.0.0": "^13.0.1",
-    "ws": "^8.23.1",
+    "ws": "^8.23.4",
     "yaml@^2.0.0": "^2.8.3",
     "sequelize": {
       "uuid": "^11.1.1"
@@ -82,7 +82,7 @@
     "stylelint:fix": "stylelint \"**/*.{css,scss}\" --allow-empty-input --fix",
     "markdownlint": "markdownlint \"**/*.md\"",
     "markdownlint:fix": "markdownlint --fix \"**/*.md\"",
-    "dupes": "jscpd",
+    "dupes": "bash scripts/cpd-skipped.sh && jscpd",
     "links": "bash scripts/link-check.sh",
     "test": "npm-run-all -s test:shared test:api test:ui test:widget",
     "test:shared": "npm --workspace shared run test",

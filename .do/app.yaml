@@ -49,8 +49,16 @@ services:
       - { key: DB_NAME, value: "${db.DATABASE}" }
       - { key: DB_USER, value: "${db.USERNAME}" }
       - { key: DB_PASS, value: "${db.PASSWORD}", type: SECRET }
+      # TLS to the managed MySQL is mandatory in production (#217); the API
+      # refuses to boot without it. App Platform fills in the cluster CA.
+      - { key: DB_SSL, value: "true" }
+      - { key: DB_SSL_CA, value: "${db.CA_CERT}" }
       - { key: REDIS_HOST, value: "${redis.HOSTNAME}" }
       - { key: REDIS_PORT, value: "${redis.PORT}" }
+      # TLS to the managed Redis is mandatory in production (#217); the API
+      # refuses to boot without it. App Platform fills in the cluster CA.
+      - { key: REDIS_TLS, value: "true" }
+      - { key: REDIS_TLS_CA, value: "${redis.CA_CERT}" }
       - { key: JWT_ACCESS_SECRET, value: "", type: SECRET }
       - { key: JWT_REFRESH_SECRET, value: "", type: SECRET }
       - { key: COOKIE_SECRET, value: "", type: SECRET }
@@ -116,6 +124,10 @@ jobs:
       - { key: DB_NAME, value: "${db.DATABASE}" }
       - { key: DB_USER, value: "${db.USERNAME}" }
       - { key: DB_PASS, value: "${db.PASSWORD}", type: SECRET }
+      # TLS to the managed MySQL (#217). Nothing enforces this for migrations:
+      # sequelize-cli falls back to plaintext without DB_SSL, so keep it set.
+      - { key: DB_SSL, value: "true" }
+      - { key: DB_SSL_CA, value: "${db.CA_CERT}" }
 
   # One-off — run manually via `doctl apps create-deployment` with this job
   # enabled, then set `instance_count: 0` in a PR to disable.
@@ -132,6 +144,11 @@ jobs:
       - { key: DB_NAME, value: "${db.DATABASE}" }
       - { key: DB_USER, value: "${db.USERNAME}" }
       - { key: DB_PASS, value: "${db.PASSWORD}", type: SECRET }
+      # The seed script calls loadEnv(), which refuses to run in production
+      # without TLS to both MySQL and Redis (#217).
+      - { key: DB_SSL, value: "true" }
+      - { key: DB_SSL_CA, value: "${db.CA_CERT}" }
+      - { key: REDIS_TLS, value: "true" }
       - { key: FIRST_TENANT_SLUG, value: "afixt" }
       - { key: FIRST_TENANT_NAME, value: "AFixt" }
       - { key: FIRST_ADMIN_EMAIL, value: "", type: SECRET }
