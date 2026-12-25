@@ -55,11 +55,20 @@ Husky runs on pre-push.
 
 ### `@afixt/*` packages and `NPM_TOKEN`
 
-This repo installs private `@afixt/*` scoped packages (`usecase-runner`). In CI,
-npm authenticates via an **organization-level** GitHub Actions secret named
-`NPM_TOKEN` — `actions/setup-node` writes a runner-local `.npmrc` from it, which
-is why no auth token is committed to this repo's `.npmrc` (local installs keep
-using your own credentials).
+`npm ci` and `npm install` here need npm access to AFixt's private `@afixt`
+packages: the use case validator and spec generator, `@afixt/usecase-runner`, is
+a development dependency that is not published publicly. Without that access the
+install fails with an `E404`.
+
+While CI's token cannot read that package, these checks fail and do not test
+what they are named for: `check`, `e2e`, `lhci`, `usecases-specs-in-sync`,
+`zap-pr`, and Trivy (built-image vulnerabilities), which scans the `api` image
+but cannot build the `ui` and `widget` images.
+
+In CI, npm authenticates via an **organization-level** GitHub Actions secret
+named `NPM_TOKEN` — `actions/setup-node` writes a runner-local `.npmrc` from it,
+which is why no auth token is committed to this repo's `.npmrc` (local installs
+keep using your own credentials).
 
 If installing an `@afixt/*` package returns **404, that is an authentication
 problem, not a missing package**. The usual cause is a stale **repo-level**
