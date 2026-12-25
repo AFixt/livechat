@@ -22,6 +22,9 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
   of service). Socket.IO uses it for every WebSocket connection.
 - **`vite` 7.3.7 → 7.3.8** (GHSA-p4f5-76q4-ffq7, code execution through a
   development server that is reachable from the network). Development only.
+- **API responses are sent with `Cache-Control: no-store`.** ([#225])
+- **The console drops the previous user's in-memory data** and disconnects the
+  staff socket on logout, forced sign-out and account switch. ([#225])
 
 ## [0.5.0] - 2026-12-23
 
@@ -1278,4 +1281,5 @@ had never carried any of it. The product is pre-1.0 and not yet deployed.
 [#212]: https://github.com/AFixt/livechat/issues/212
 [#222]: https://github.com/AFixt/livechat/pull/222
 [#223]: https://github.com/AFixt/livechat/pull/223
+[#225]: https://github.com/AFixt/livechat/issues/225
 [#226]: https://github.com/AFixt/livechat/pull/226
