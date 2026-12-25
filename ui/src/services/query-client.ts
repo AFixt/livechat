@@ -5,6 +5,7 @@ import { useAvailabilityStore } from '../store/availability.js';
 import { useChatsStore } from '../store/chats.js';
 import { useConnectionStore } from '../store/connection.js';
 
+import { clearBadge } from './favicon-badge.js';
 import { disconnectStaffSocket } from './socket.js';
 
 /**
@@ -14,7 +15,11 @@ import { disconnectStaffSocket } from './socket.js';
  *
  * When the signed-in user logs out, is signed out, or changes, everything held
  * in memory for that user is dropped: the query cache, the live chat,
- * availability and connection state, and the staff socket that feeds them (#225).
+ * availability and connection state, the unread badge in the tab title, and the
+ * staff socket that feeds them (#225).
+ *
+ * The same cleanup runs on sign-in, because work still pending at sign-out (a
+ * typing timer) can open a socket that has no token.
  * @returns A new QueryClient.
  */
 export function buildQueryClient(): QueryClient {
@@ -28,9 +33,10 @@ export function buildQueryClient(): QueryClient {
     },
   });
   useAuthStore.subscribe((state, previous) => {
-    if (previous.user === null || state.user?.id === previous.user.id) return;
+    if (state.user?.id === previous.user?.id) return;
     disconnectStaffSocket();
     client.clear();
+    clearBadge();
     useChatsStore.setState(useChatsStore.getInitialState(), true);
     useAvailabilityStore.setState(useAvailabilityStore.getInitialState(), true);
     // After the disconnect, which reports "reconnecting" to a mounted console.

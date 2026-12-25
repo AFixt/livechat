@@ -5,6 +5,7 @@ import { useAvailabilityStore } from '../store/availability.js';
 import { useChatsStore } from '../store/chats.js';
 import { useConnectionStore } from '../store/connection.js';
 
+import { incrementBadge } from './favicon-badge.js';
 import { buildQueryClient } from './query-client.js';
 import { disconnectStaffSocket } from './socket.js';
 
@@ -27,12 +28,16 @@ const seed = () => {
   client.setQueryData(['users', null], [{ id: 'private-to-a' }]);
   useChatsStore.getState().upsertChat({ id: 'chat-of-a' });
   useAvailabilityStore.getState().setStatus('away');
+  incrementBadge();
+  // Signing in runs the cleanup too; count only the calls each test causes.
+  vi.mocked(disconnectStaffSocket).mockClear();
   return client;
 };
 
 describe('buildQueryClient session isolation', () => {
   beforeEach(() => {
     useAuthStore.getState().clear();
+    document.title = 'Console';
     // A real disconnect fires the mounted console's `disconnect` listener at once.
     vi.mocked(disconnectStaffSocket)
       .mockReset()
@@ -63,6 +68,17 @@ describe('buildQueryClient session isolation', () => {
     expect(useChatsStore.getState().chats).toEqual({});
     expect(useAvailabilityStore.getState().status).toBe('unknown');
     expect(useConnectionStore.getState().status).toBe('connected');
+    expect(document.title).toBe('Console');
+    expect(disconnectStaffSocket).toHaveBeenCalled();
+  });
+
+  it('drops a socket opened after sign-out when the next user signs in', () => {
+    seed();
+    useAuthStore.getState().clear();
+    vi.mocked(disconnectStaffSocket).mockClear();
+
+    signIn('b');
+
     expect(disconnectStaffSocket).toHaveBeenCalled();
   });
 
@@ -73,6 +89,7 @@ describe('buildQueryClient session isolation', () => {
 
     expect(client.getQueryData(['users', null])).toEqual([{ id: 'private-to-a' }]);
     expect(Object.keys(useChatsStore.getState().chats)).toEqual(['chat-of-a']);
+    expect(document.title).toBe('(1) Console');
     expect(disconnectStaffSocket).not.toHaveBeenCalled();
   });
 });
