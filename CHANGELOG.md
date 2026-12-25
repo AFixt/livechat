@@ -12,6 +12,8 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 ### Security
 
 - **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).
+- **`ws` 8.23.1 → 8.23.4** (GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w, denial
+  of service). Socket.IO uses it for every WebSocket connection.
 - **`vite` 7.3.7 → 7.3.8** (GHSA-p4f5-76q4-ffq7, code execution through a
   development server that is reachable from the network). Development only.
 
