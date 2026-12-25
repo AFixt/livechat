@@ -2,7 +2,7 @@
 #
 # List the files jscpd will NOT check because they are over `maxLines` or
 # `maxSize`. It drops them in silence, so without this the duplication gate
-# looks clean while never reading the largest files (AFPP-261, issue #246).
+# looks clean while never reading the largest files (AFPP-319).
 #
 #   "lint:cpd": "bash scripts/cpd-skipped.sh && jscpd . --config .jscpd.json"
 #
