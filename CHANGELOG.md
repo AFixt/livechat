@@ -15,6 +15,10 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
   over `maxLines` or `maxSize` without saying so; `npm run dupes` now lists
   those files first. Limits and exit codes are unchanged. (AFPP-261)
 
+### Security
+
+- **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

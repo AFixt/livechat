@@ -80,6 +80,15 @@ From the repo root:
 | `npm run test:e2e`  | Generate Playwright specs from `usecases/` and run them                                  |
 | `docker compose up` | MySQL + Redis + MailHog + MinIO + api + ui + widget-preview                              |
 
+### API tests listen on 127.0.0.1
+
+`api/tests/support/loopback.ts`, loaded by `setupFiles` in
+`api/vitest.config.ts`, makes every supertest request go to a server bound to
+`127.0.0.1`. Left alone, supertest binds `::` and dials `127.0.0.1`, and on
+macOS another program holding that port can answer instead of the app (#231).
+Keep passing supertest the app as usual, and bind any server a test opens itself
+to `127.0.0.1`.
+
 ### Unused files, exports and dependencies
 
 [Knip](https://knip.dev) is part of `check`, so it runs on pre-push and in CI

@@ -8,6 +8,7 @@ interface CapturedRedisOptions {
   lazyConnect: boolean;
   maxRetriesPerRequest: number;
   enableReadyCheck: boolean;
+  tls?: { rejectUnauthorized: boolean; servername: string; ca?: string };
 }
 
 type ErrorHandler = (error: Error) => void;
@@ -54,7 +55,10 @@ describe('createRedis', () => {
   it('builds a lazy-connect client from the given host and port', async () => {
     const { createRedis } = await import('./redis.js');
     const logger = fakeLogger();
-    createRedis({ REDIS_HOST: 'redis.internal', REDIS_PORT: 6380 }, logger);
+    createRedis(
+      { REDIS_HOST: 'redis.internal', REDIS_PORT: 6380, REDIS_TLS: false, REDIS_TLS_CA: '' },
+      logger,
+    );
     expect(constructed).toHaveLength(1);
     expect(constructed[0]?.options).toEqual({
       host: 'redis.internal',
@@ -65,10 +69,38 @@ describe('createRedis', () => {
     });
   });
 
+  it('enables verified TLS with the provider CA when REDIS_TLS is true (#217)', async () => {
+    const { createRedis } = await import('./redis.js');
+    createRedis(
+      { REDIS_HOST: 'redis.do.com', REDIS_PORT: 25061, REDIS_TLS: true, REDIS_TLS_CA: 'PEM' },
+      fakeLogger(),
+    );
+    expect(constructed[0]?.options.tls).toEqual({
+      rejectUnauthorized: true,
+      servername: 'redis.do.com',
+      ca: 'PEM',
+    });
+  });
+
+  it('enables TLS without a ca when none is supplied, still verifying the cert (#217)', async () => {
+    const { createRedis } = await import('./redis.js');
+    createRedis(
+      { REDIS_HOST: 'redis.do.com', REDIS_PORT: 25061, REDIS_TLS: true, REDIS_TLS_CA: '' },
+      fakeLogger(),
+    );
+    expect(constructed[0]?.options.tls).toEqual({
+      rejectUnauthorized: true,
+      servername: 'redis.do.com',
+    });
+  });
+
   it('logs redis errors through the provided logger', async () => {
     const { createRedis } = await import('./redis.js');
     const logger = fakeLogger();
-    createRedis({ REDIS_HOST: 'localhost', REDIS_PORT: 6379 }, logger);
+    createRedis(
+      { REDIS_HOST: 'localhost', REDIS_PORT: 6379, REDIS_TLS: false, REDIS_TLS_CA: '' },
+      logger,
+    );
     const instance = constructed[0];
     expect(instance).toBeDefined();
     const boom = new Error('connection refused');
