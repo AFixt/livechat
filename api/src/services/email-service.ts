@@ -88,10 +88,11 @@ export function createEmailService(deps: EmailDeps) {
      * Send the password-reset email. Always called from a generic caller so
      * the email existence is never leaked.
      * @param user - Recipient.
-     * @param token - Reset token.
+     * @param token - Reset token. It goes in the fragment, which browsers do
+     *   not send to a server (ADR-0005).
      */
     async sendPasswordResetEmail(user: User, token: string): Promise<void> {
-      const url = `${deps.env.APP_URL}/reset-password/${token}`;
+      const url = `${deps.env.APP_URL}/reset-password#${token}`;
       await send(
         user.email,
         'Reset your password',
@@ -133,12 +134,13 @@ export function createEmailService(deps: EmailDeps) {
     /**
      * Send the invitation email with a registration URL.
      * @param invitation - The invitation: recipient, invitee name, token, and
-     *   the id logged in place of the recipient on failure.
+     *   the id logged in place of the recipient on failure. The token goes in
+     *   the fragment, as in {@link sendPasswordResetEmail}.
      */
     async sendInvitationEmail(
       invitation: Pick<Invitation, 'id' | 'email' | 'name' | 'token'>,
     ): Promise<void> {
-      const url = `${deps.env.APP_URL}/accept-invitation/${invitation.token}`;
+      const url = `${deps.env.APP_URL}/accept-invitation#${invitation.token}`;
       const greeting = invitation.name === null ? 'Hello' : `Hello ${invitation.name}`;
       await send(
         invitation.email,

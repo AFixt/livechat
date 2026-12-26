@@ -161,6 +161,37 @@ describe('email-service send failures (#184)', () => {
   });
 });
 
+describe('email-service links (ADR-0005)', () => {
+  it.each([
+    [
+      '/reset-password',
+      (email: ReturnType<typeof createEmailService>) =>
+        email.sendPasswordResetEmail(user, 'link-token'),
+    ],
+    [
+      '/accept-invitation',
+      (email: ReturnType<typeof createEmailService>) =>
+        email.sendInvitationEmail({
+          id: 'inv-1',
+          email: RECIPIENT,
+          name: null,
+          token: 'link-token',
+        }),
+    ],
+  ])('%s has the token in the fragment only', async (path, sendLink) => {
+    const sendMail = vi.fn<(mail: { text: string }) => Promise<void>>().mockResolvedValue();
+    vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail } as unknown as Transporter);
+
+    await sendLink(serviceOn(25, []));
+
+    const link = /https?:\/\/\S+/.exec(sendMail.mock.calls[0]?.[0].text ?? '')?.[0] ?? '';
+    const url = new URL(link);
+    expect(url.pathname).toBe(path);
+    expect(url.search).toBe('');
+    expect(url.hash).toBe('#link-token');
+  });
+});
+
 describe('email-service unexpected send failures (#184)', () => {
   it.each([
     ['a non-object rejection', `could not send to ${RECIPIENT}`],
