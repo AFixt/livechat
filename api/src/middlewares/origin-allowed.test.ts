@@ -13,11 +13,13 @@ import type { Request, Response } from 'express';
  * @returns A fake Request.
  */
 function fakeReq(overrides: {
+  method?: string;
   origin?: string;
   query?: Record<string, unknown>;
   body?: unknown;
 }): Request {
   return {
+    method: overrides.method ?? 'GET',
     header: (name: string) => (name === 'origin' ? overrides.origin : undefined),
     query: overrides.query ?? {},
     body: overrides.body,
@@ -56,12 +58,17 @@ describe('originAllowed', () => {
     expect(findOne).not.toHaveBeenCalled();
   });
 
-  it('resolves the tenant key from the query string', async () => {
+  it.each(['GET', 'HEAD'])('%s: resolves the tenant key from the query only', async (method) => {
     const findOne = vi
       .spyOn(Tenant, 'findOne')
       .mockResolvedValue({ allowedOrigins: [] } as unknown as Tenant);
     const next = vi.fn();
-    const req = fakeReq({ origin: 'https://example.com', query: { tenantKey: 'acme' } });
+    const req = fakeReq({
+      method,
+      origin: 'https://example.com',
+      query: { tenantKey: 'acme' },
+      body: { tenantKey: 'other' },
+    });
     originAllowed()(req, res, next);
     await flush();
     expect(findOne).toHaveBeenCalledExactlyOnceWith({
@@ -71,12 +78,17 @@ describe('originAllowed', () => {
     expect(next).toHaveBeenCalledExactlyOnceWith();
   });
 
-  it('resolves the tenant key from the body when absent from the query', async () => {
+  it('POST: resolves the tenant key from the body only', async () => {
     const findOne = vi
       .spyOn(Tenant, 'findOne')
       .mockResolvedValue({ allowedOrigins: [] } as unknown as Tenant);
     const next = vi.fn();
-    const req = fakeReq({ origin: 'https://example.com', body: { tenantKey: 'acme' } });
+    const req = fakeReq({
+      method: 'POST',
+      origin: 'https://example.com',
+      query: { tenantKey: 'other' },
+      body: { tenantKey: 'acme' },
+    });
     originAllowed()(req, res, next);
     await flush();
     expect(findOne).toHaveBeenCalledExactlyOnceWith({

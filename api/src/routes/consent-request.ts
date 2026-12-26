@@ -53,6 +53,16 @@ export function resolveSubject(deps: SubjectDeps, req: Request, res: Response): 
   if (typeof raw === 'string' && raw.length > 0) {
     return { subjectKey: deps.visitorSession.subjectKeyFromCookie(raw), cookieValue: raw };
   }
+  return mintSubject(deps, res);
+}
+
+/**
+ * Mint a fresh subject and set its cookie on the response.
+ * @param deps - Env + visitor-session service.
+ * @param res - Response (to set the new cookie).
+ * @returns The subject key and the raw cookie value backing it.
+ */
+export function mintSubject(deps: SubjectDeps, res: Response): ResolvedSubject {
   const { cookieValue, subjectKey } = deps.visitorSession.mintHandle();
   res.cookie(
     VISITOR_COOKIE_NAME,
