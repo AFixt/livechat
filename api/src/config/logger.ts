@@ -41,6 +41,19 @@ export function createLogger(
         'err.rejected',
         'err.rejectedErrors',
         'err.response',
+        // Where Sequelize puts the statement and its values, in two copies of
+        // the driver error too. `err.message` and the stack stay.
+        'err.sql',
+        'err.parameters',
+        'err.parent',
+        'err.original',
+        // Where a model error puts the record and the refused values. The
+        // serializer repeats `err.errors` as `err.aggregateErrors`, which keeps
+        // the type and message of each one.
+        'err.errors',
+        'err.aggregateErrors[*].instance',
+        'err.aggregateErrors[*].value',
+        'err.fields',
       ],
       remove: true,
     },
