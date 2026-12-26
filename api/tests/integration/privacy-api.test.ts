@@ -1,9 +1,9 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
-import { AuditLog, ConsentRecord, Tenant, VisitorSession } from '../../src/models/index.js';
+import { AuditLog, Chat, ConsentRecord, Tenant, VisitorSession } from '../../src/models/index.js';
 
-import { integrationDbUp, probeHarness } from './setup.js';
+import { addOlderConsentAt, integrationDbUp, probeHarness, visitorCookieOf } from './setup.js';
 
 type Harness = Awaited<ReturnType<typeof probeHarness>>;
 
@@ -25,15 +25,105 @@ async function seedTenant(slug: string): Promise<Tenant> {
   });
 }
 
+interface Visitor {
+  token: string;
+  csrf: string;
+}
+
+/** Each `/privacy` write: its name, path, body and success status. */
+const WRITES: [string, string, Record<string, unknown>, number][] = [
+  ['consent', '/consent', { purposes: { presence: 'denied' } }, 201],
+  ['withdraw', '/consent/withdraw', {}, 200],
+  ['export', '/data-request', { type: 'export' }, 200],
+  ['delete', '/data-request', { type: 'delete' }, 200],
+];
+
+/** The two writes that record a consent choice. */
+const CONSENT_WRITES = WRITES.slice(0, 2);
+
 /**
- * Extract the `Set-Cookie` header entries from a supertest response.
- * @param res - The response.
- * @returns The Set-Cookie header entries (possibly empty).
+ * Create a tenant with a random slug.
+ * @returns The tenant.
  */
-function cookiesOf(res: request.Response): string[] {
-  const raw = res.headers['set-cookie'] as string[] | string | undefined;
-  if (typeof raw === 'string') return [raw];
-  return raw ?? [];
+async function randomTenant(): Promise<Tenant> {
+  return seedTenant(`t-${Math.random().toString(36).slice(2, 10)}`);
+}
+
+/**
+ * Send one of the {@link WRITES}.
+ * @param write - The write.
+ * @param tenant - The tenant that the request names.
+ * @param visitor - The session to present, if any.
+ * @returns The response.
+ */
+async function send(
+  write: (typeof WRITES)[number],
+  tenant: Tenant,
+  visitor?: Visitor,
+): Promise<request.Response> {
+  const [, path, fields] = write;
+  const req = request(harness!.app).post(`/api/v1/privacy${path}`).set('x-geo-country', 'US');
+  if (visitor !== undefined) {
+    void req.set('x-visitor-session', visitor.token).set('x-xsrf-token', visitor.csrf);
+  }
+  return req.send({ tenantKey: tenant.slug, ...fields });
+}
+
+/**
+ * Read the consent state, and with it the session to use for the writes.
+ * @param tenant - The tenant that the request names.
+ * @param visitor - The session to present, if any.
+ * @returns The visitor to go on with, and whether the session is a new one.
+ */
+async function readConsent(
+  tenant: Tenant,
+  visitor?: Visitor,
+): Promise<{ visitor: Visitor; isNew: boolean }> {
+  const req = request(harness!.app).get('/api/v1/privacy/consent').set('x-geo-country', 'US');
+  if (visitor !== undefined) void req.set('x-visitor-session', visitor.token);
+  const res = await req.query({ tenantKey: tenant.slug });
+  expect(res.status).toBe(200);
+  const cookie = visitorCookieOf(res);
+  const token = cookie === undefined ? visitor!.token : decodeURIComponent(cookie);
+  const csrf = res.body.data.csrfToken as string;
+  return { visitor: { token, csrf }, isNew: cookie !== undefined };
+}
+
+/**
+ * Start a visitor session at a tenant.
+ * @param tenant - The tenant.
+ * @param tracked - False leaves the visitor with a consent record only.
+ * @returns The visitor. A tracked one also has a chat.
+ */
+async function startVisitor(tenant: Tenant, tracked: boolean): Promise<Visitor> {
+  const boot = request(harness!.app).post('/api/v1/visitor/session').set('x-geo-country', 'US');
+  if (!tracked) void boot.set('sec-gpc', '1');
+  const res = await boot.send({ tenantKey: tenant.slug });
+  expect(res.status).toBe(201);
+  const visitor = { token: res.body.data.sessionToken, csrf: res.body.data.csrfToken };
+  if (tracked) {
+    await request(harness!.app)
+      .post('/api/v1/visitor/chats')
+      .set('x-visitor-session', visitor.token)
+      .set('x-xsrf-token', visitor.csrf)
+      .send({ customerName: 'Ada', body: 'Hello' })
+      .expect(201);
+  }
+  return visitor;
+}
+
+/**
+ * Read every visitor row of a tenant.
+ * @param tenant - The tenant.
+ * @returns The session, chat and consent rows, deleted ones included.
+ */
+async function rowsOf(tenant: Tenant): Promise<Record<string, unknown[]>> {
+  const options = { where: { tenantId: tenant.id }, paranoid: false, raw: true };
+  return {
+    sessions: await VisitorSession.findAll(options),
+    chats: await Chat.findAll(options),
+    consents: await ConsentRecord.findAll({ ...options, order: ['inc'] }),
+  };
 }
 
 describe.skipIf(!integrationDbUp)('privacy API (integration)', () => {
@@ -59,7 +149,7 @@ describe.skipIf(!integrationDbUp)('privacy API (integration)', () => {
     expect(res.body.data.requiresOptIn).toEqual(['presence', 'analytics']);
     // A read is audit-side-effect-free, but it does establish a subject session
     // by setting a fresh signed cookie when the request carries none.
-    expect(cookiesOf(res).join()).toContain('livechat_visitor');
+    expect(visitorCookieOf(res)).toBeDefined();
   });
 
   test('POST /privacy/consent records a banner grant and flips the effective state', async () => {
@@ -211,15 +301,6 @@ describe.skipIf(!integrationDbUp)('privacy API (integration)', () => {
     expect(await ConsentRecord.count({ where })).toBe(2);
   });
 
-  test('withdrawing with no session at all needs no token', async () => {
-    if (harness === null) return;
-    const tenant = await seedTenant(`nosess-${Math.random().toString(36).slice(2, 8)}`);
-    const res = await request(harness.app)
-      .post('/api/v1/privacy/consent/withdraw')
-      .send({ tenantKey: tenant.slug });
-    expect(res.status).toBe(200);
-  });
-
   test('Sec-GPC header suppresses non-essential tracking in an opt-out state', async () => {
     if (harness === null) return;
     const { app } = harness;
@@ -262,6 +343,108 @@ describe.skipIf(!integrationDbUp)('privacy API (integration)', () => {
     const res = await request(app)
       .post('/api/v1/privacy/consent')
       .send({ tenantKey: 'does-not-exist', purposes: { presence: 'granted' } });
+    expect(res.status).toBe(400);
+  });
+
+  describe.each([true, false])('the tenant of the session (tracked: %s)', (tracked) => {
+    test.each(CONSENT_WRITES)('%s refuses a session of another tenant', async (...write) => {
+      if (harness === null) return;
+      const [a, b] = [await randomTenant(), await randomTenant()];
+      const visitor = await startVisitor(a, tracked);
+      const before = [await rowsOf(a), await rowsOf(b)];
+      expect(before[0]!.sessions).toHaveLength(tracked ? 1 : 0);
+      expect(before[0]!.consents).toHaveLength(1);
+
+      const res = await send(write, b, visitor);
+
+      expect(res.status).toBe(403);
+      expect(res.body.message).toBe('Visitor session is for another tenant');
+      expect([await rowsOf(a), await rowsOf(b)]).toEqual(before);
+      // The refusal leaves the session usable at its own tenant.
+      expect((await send(WRITES[1]!, a, visitor)).status).toBe(200);
+    });
+
+    test.each(WRITES)('%s works at another tenant after the GET', async (...write) => {
+      if (harness === null) return;
+      const [a, b] = [await randomTenant(), await randomTenant()];
+      const visitor = await startVisitor(a, tracked);
+      const before = await rowsOf(a);
+
+      const atB = await readConsent(b, visitor);
+      expect(atB.isNew).toBe(true);
+      expect(atB.visitor.token).not.toBe(visitor.token);
+
+      expect((await send(write, b, atB.visitor)).status).toBe(write[3]);
+      expect(await rowsOf(a)).toEqual(before);
+    });
+
+    test('every write works at its own tenant, and again after an erasure', async () => {
+      if (harness === null) return;
+      const tenant = await randomTenant();
+      const visitor = await startVisitor(tenant, tracked);
+      expect(await readConsent(tenant, visitor)).toEqual({ visitor, isNew: false });
+
+      for (const write of [...WRITES, WRITES[1]!, WRITES[1]!]) {
+        expect([write[0], (await send(write, tenant, visitor)).status]).toEqual([
+          write[0],
+          write[3],
+        ]);
+      }
+    });
+  });
+
+  test('forgetting a subject removes only the row of the named tenant', async () => {
+    if (harness === null) return;
+    const [a, b] = [await randomTenant(), await randomTenant()];
+    await startVisitor(a, true);
+    const row = await VisitorSession.findOne({ where: { tenantId: a.id } });
+    const { forgetBySubjectKey } = harness.services.visitorSession;
+
+    await forgetBySubjectKey(row!.sessionCookieHash, b.id);
+    expect(await VisitorSession.count({ where: { tenantId: a.id } })).toBe(1);
+
+    await forgetBySubjectKey(row!.sessionCookieHash, a.id);
+    expect(await VisitorSession.count({ where: { tenantId: a.id } })).toBe(0);
+  });
+
+  test('the latest record decides the tenant of a visitor who is not tracked', async () => {
+    if (harness === null) return;
+    const [a, b] = [await randomTenant(), await randomTenant()];
+    const visitor = await startVisitor(a, false);
+    const record = await ConsentRecord.findOne({ where: { tenantId: a.id } });
+    await addOlderConsentAt(record!, b.id);
+
+    expect((await send(WRITES[1]!, b, visitor)).status).toBe(403);
+    expect((await send(WRITES[1]!, a, visitor)).status).toBe(200);
+  });
+
+  test.each(WRITES)('%s works at its own tenant with an expired session', async (...write) => {
+    if (harness === null) return;
+    const tenant = await randomTenant();
+    const visitor = await startVisitor(tenant, true);
+    await VisitorSession.update(
+      { firstSeenAt: new Date(0), lastSeenAt: new Date(0) },
+      { where: { tenantId: tenant.id } },
+    );
+    expect(await readConsent(tenant, visitor)).toEqual({ visitor, isNew: false });
+    expect((await send(write, tenant, visitor)).status).toBe(write[3]);
+  });
+
+  test.each(WRITES)('%s works with nothing stored, and with no session', async (...write) => {
+    if (harness === null) return;
+    const tenant = await randomTenant();
+    const { visitor } = await readConsent(tenant);
+    expect(await rowsOf(tenant)).toEqual({ sessions: [], chats: [], consents: [] });
+
+    expect((await send(write, tenant, visitor)).status).toBe(write[3]);
+    expect((await send(write, tenant)).status).toBe(write[3]);
+  });
+
+  test('GET /privacy/consent rejects an unknown tenant', async () => {
+    if (harness === null) return;
+    const res = await request(harness.app)
+      .get('/api/v1/privacy/consent')
+      .query({ tenantKey: 'does-not-exist' });
     expect(res.status).toBe(400);
   });
 });

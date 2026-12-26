@@ -94,15 +94,6 @@ export function createVisitorSessionService(deps: VisitorSessionDeps) {
     return VisitorSession.findOne({ where: { sessionCookieHash: subjectKey } });
   }
 
-  /**
-   * Hard-delete a subject's tracked row, if present. Idempotent.
-   * @param subjectKey - The durable subject key.
-   */
-  async function forgetSubject(subjectKey: string): Promise<void> {
-    const session = await findBySubject(subjectKey);
-    if (session !== null) await session.destroy({ force: true });
-  }
-
   return {
     /**
      * Mint a signed visitor cookie **without** creating any `visitor_sessions`
@@ -210,18 +201,22 @@ export function createVisitorSessionService(deps: VisitorSessionDeps) {
      * @throws 401 if the cookie signature is invalid (nothing to forget).
      */
     async forgetByCookie(cookieValue: string): Promise<void> {
-      await forgetSubject(subjectKeyOf(cookieValue));
+      const session = await findBySubject(subjectKeyOf(cookieValue));
+      if (session !== null) await session.destroy({ force: true });
     },
 
     /**
-     * Hard-delete the tracked row for a subject key, if any. Used both by the
-     * "forget me" path and by the consent gate when presence tracking stops
-     * being permitted (withdrawal / GPC), so a revoked visitor's behavioral row
-     * does not linger. Idempotent.
+     * Hard-delete a tenant's tracked row for a subject key, if any. Used by the
+     * consent gate when presence tracking stops being permitted (withdrawal /
+     * GPC), so a revoked visitor's behavioral row does not linger. Idempotent.
      * @param subjectKey - The durable subject key.
+     * @param tenantId - The tenant that the decision is for.
      */
-    async forgetBySubjectKey(subjectKey: string): Promise<void> {
-      await forgetSubject(subjectKey);
+    async forgetBySubjectKey(subjectKey: string, tenantId: string): Promise<void> {
+      await VisitorSession.destroy({
+        where: { sessionCookieHash: subjectKey, tenantId },
+        force: true,
+      });
     },
 
     /**

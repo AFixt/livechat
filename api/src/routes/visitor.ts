@@ -11,7 +11,7 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 
 import { computeCsrfToken, csrfProtection } from '../middlewares/csrf.js';
-import { sessionOriginAllowed, sessionTenantId } from '../middlewares/session-origin.js';
+import { sessionOriginAllowed } from '../middlewares/session-origin.js';
 import { parsedBody, validate } from '../middlewares/validate.js';
 import {
   VISITOR_COOKIE_NAME,
@@ -24,7 +24,7 @@ import { verifyIdentityToken } from '../services/visitor-session-service.js';
 import { ApiError } from '../utils/api-error.js';
 import { asyncHandler } from '../utils/async-handler.js';
 
-import { detectGpc, mintSubject, resolveSubject } from './consent-request.js';
+import { detectGpc, resolveTenantSubject } from './consent-request.js';
 import { resolveGeo } from './geo-resolve.js';
 
 import type { Env } from '../config/env.js';
@@ -165,12 +165,7 @@ async function runSessionInit(
   const { country, region } = resolveGeo(deps.env, req);
   const ip = req.ip ?? null;
   const userAgent = req.header('user-agent') ?? null;
-  let subject = resolveSubject(deps, req, res);
-  // A session of another tenant is treated as absent, so this one starts anew.
-  const presented = readVisitorSessionValue(req) !== undefined;
-  const ownerId = presented ? await sessionTenantId(deps, subject.subjectKey) : null;
-  if (ownerId !== null && ownerId !== tenant.id) subject = mintSubject(deps, res);
-  const { subjectKey, cookieValue } = subject;
+  const { subjectKey, cookieValue } = await resolveTenantSubject(deps, req, res, tenant.id);
 
   const decision = await deps.consent.resolveState({ subjectKey, country, region, gpc });
   const session = await ensureSessionForInit(deps, tenant.id, {

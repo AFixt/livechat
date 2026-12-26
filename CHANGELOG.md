@@ -48,6 +48,10 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 - **A visitor session is accepted only from its own tenant's allowed origins**,
   on the `/visitor` routes and the visitor socket.
   ([ADR-0018](docs/adr/0018-widget-cors-default-deny.md))
+- **A consent choice on `/privacy` is accepted only with a session of the tenant
+  that it names.** `GET /privacy/consent` starts a new session when the presented
+  one belongs to another tenant.
+  ([ADR-0019](docs/adr/0019-consent-model-and-jurisdiction-policy.md))
 
 ## [0.5.0] - 2026-12-23
 

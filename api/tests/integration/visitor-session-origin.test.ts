@@ -1,10 +1,12 @@
+import { randomUUID } from 'node:crypto';
+
 import { io as ioClient } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { Chat, ConsentRecord, Tenant, VisitorSession } from '../../src/models/index.js';
 
-import { integrationDbUp, probeLiveHarness } from './setup.js';
+import { integrationDbUp, probeLiveHarness, visitorCookieOf } from './setup.js';
 
 import type { Response, Test } from 'supertest';
 
@@ -187,6 +189,22 @@ describe.skipIf(!integrationDbUp)('visitor session and tenant origin (ADR-0018)'
 
     expect((await present(sendChat(''), visitor, SITE_B)).status).toBe(403);
     expect((await present(sendChat(''), visitor, SITE_A)).status).toBe(201);
+  });
+
+  test.each(ROUTES)('%s does not refuse a session with nothing stored', async (_name, send) => {
+    const read = await request(harness!.baseUrl)
+      .get('/api/v1/privacy/consent?tenantKey=origin-a')
+      .set('origin', SITE_A);
+    const token = visitorCookieOf(read);
+    const visitor: Visitor = {
+      token: decodeURIComponent(token!),
+      csrf: read.body.data.csrfToken as string,
+      sessionId: null,
+    };
+
+    const res = await present(send(randomUUID()), visitor, SITE_A);
+    expect(res.status).not.toBe(403);
+    expect(res.status).toBeLessThan(500);
   });
 
   test('refuses it also when the request names the other tenant', async () => {

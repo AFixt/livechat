@@ -11,7 +11,7 @@ import {
 } from '../../src/models/index.js';
 import { createServices } from '../../src/services/index.js';
 
-import { integrationDbUp, probeHarness } from './setup.js';
+import { addOlderConsentAt, integrationDbUp, probeHarness } from './setup.js';
 
 import type { Env } from '../../src/config/env.js';
 import type { Express } from 'express';
@@ -320,4 +320,49 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
       consentRecords: 0,
     });
   });
+
+  test.each(['anonymize', 'delete'])(
+    'a request for another tenant covers only that tenant (%s)',
+    async (strategy) => {
+      if (harness === null) return;
+      const subject = await seedSubject('Joan');
+      const other = await Tenant.create({
+        name: `Other ${strategy}`,
+        slug: `dsr-other-${strategy}`,
+        status: 'active',
+        domain: null,
+        expiresAt: null,
+        settings: null,
+      });
+      const session = await VisitorSession.findByPk(subject.sessionId);
+      const subjectKey = session!.sessionCookieHash;
+      const own = { where: { subjectKey, tenantId: session!.tenantId }, raw: true };
+      const record = await ConsentRecord.findOne({ where: own.where });
+      await addOlderConsentAt(record!, other.id);
+      const readRows = async (): Promise<unknown[]> => [
+        (await VisitorSession.findByPk(subject.sessionId))?.toJSON(),
+        (await Chat.findByPk(subject.chatId))?.toJSON(),
+        await ChatMessage.count({ where: { chatId: subject.chatId } }),
+        await ConsentRecord.findAll(own),
+      ];
+      const before = await readRows();
+      const send = (type: string): request.Test =>
+        request(strategy === 'delete' ? deleteApp : app)
+          .post('/api/v1/privacy/data-request')
+          .set('Cookie', subject.cookie)
+          .set('X-XSRF-TOKEN', subject.csrf)
+          .send({ tenantKey: other.slug, type })
+          .expect(200);
+
+      const { data } = (await send('export')).body.data;
+      expect(data).toMatchObject({ visitorSessions: [], chats: [], messages: [] });
+      expect(data.consentRecords).toHaveLength(1);
+      expect(data.consentRecords[0].tenantId).toBe(other.id);
+
+      const { erased } = (await send('delete')).body.data;
+      expect(erased).toEqual({ strategy, sessions: 0, consentRecords: 1 });
+      expect(await ConsentRecord.count({ where: { tenantId: other.id } })).toBe(0);
+      expect(await readRows()).toEqual(before);
+    },
+  );
 });

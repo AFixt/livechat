@@ -8,13 +8,14 @@ import { createApp } from '../../src/app.js';
 import { createSequelize } from '../../src/config/mysql.js';
 import { resetSchemaFromMigrations } from '../../src/db/migrator.js';
 import { attachIo } from '../../src/io/index.js';
-import { initModels } from '../../src/models/index.js';
+import { ConsentRecord, initModels } from '../../src/models/index.js';
 import { createServices, type Services } from '../../src/services/index.js';
 
 import type { Env } from '../../src/config/env.js';
 import type { Express } from 'express';
 import type { Sequelize } from 'sequelize';
 import type { Server as IoServer } from 'socket.io';
+import type { Response } from 'supertest';
 
 /**
  * A fresh test env. Defaults to a dedicated `livechat_test` database —
@@ -321,4 +322,35 @@ export async function probeLiveHarness(): Promise<LiveTestHarness | null> {
       await base.cleanup();
     },
   };
+}
+
+/**
+ * Read the visitor cookie that a response sets.
+ * @param res - The response.
+ * @returns The cookie value as sent (URL-encoded), or undefined when none is set.
+ */
+export function visitorCookieOf(res: Response): string | undefined {
+  return /livechat_visitor=([^;]+)/.exec(String(res.headers['set-cookie']))?.[1];
+}
+
+/**
+ * Give the subject of a consent record an older record at another tenant.
+ * @param record - The subject's record.
+ * @param tenantId - The other tenant.
+ */
+export async function addOlderConsentAt(record: ConsentRecord, tenantId: string): Promise<void> {
+  const { subjectKey, jurisdiction, legalBasis, source, ruleVersion, purposes } = record;
+  await ConsentRecord.create({
+    tenantId,
+    visitorSessionId: null,
+    subjectKey,
+    jurisdiction,
+    legalBasis,
+    source,
+    ruleVersion,
+    purposes,
+    ipHash: null,
+    userAgent: null,
+    createdAt: new Date(0),
+  });
 }

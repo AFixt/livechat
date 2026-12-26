@@ -11,9 +11,15 @@ import { Router, type Request, type Response } from 'express';
 
 import { computeCsrfToken, csrfProtection } from '../middlewares/csrf.js';
 import { parsedBody, validate } from '../middlewares/validate.js';
+import { ApiError } from '../utils/api-error.js';
 import { asyncHandler } from '../utils/async-handler.js';
 
-import { detectGpc, resolveSubject } from './consent-request.js';
+import {
+  detectGpc,
+  isOtherTenantsSession,
+  resolveSubject,
+  resolveTenantSubject,
+} from './consent-request.js';
 import { resolveGeo } from './geo-resolve.js';
 import { resolveActiveTenantId } from './tenant-resolve.js';
 
@@ -58,11 +64,17 @@ interface BannerDecisionArgs {
  * request carries none.
  * @param args - Router deps, request/response, validated body, and choices.
  * @returns The effective consent state.
+ * @throws 403 when the presented session belongs to another tenant. The CSRF
+ * token belongs to that session, so a new one cannot take its place here; `GET
+ * /privacy/consent` starts one.
  */
 async function recordBannerDecision(args: BannerDecisionArgs): Promise<EffectiveConsentState> {
   const { deps, req, res, body, explicitConsent, legalBasisOverride } = args;
   const tenantId = await resolveActiveTenantId(body.tenantKey);
   const { subjectKey } = resolveSubject(deps, req, res);
+  if (await isOtherTenantsSession(deps, req, subjectKey, tenantId)) {
+    throw ApiError.forbidden('Visitor session is for another tenant');
+  }
   const { state } = await deps.consent.decideAndRecord({
     tenantId,
     subjectKey,
@@ -80,7 +92,7 @@ async function recordBannerDecision(args: BannerDecisionArgs): Promise<Effective
   // URL) would keep being retained and heartbeated after opting out, which is
   // the exact harm the gate exists to prevent. Idempotent when untracked.
   if (state.purposes.presence !== 'granted') {
-    await deps.visitorSession.forgetBySubjectKey(subjectKey);
+    await deps.visitorSession.forgetBySubjectKey(subjectKey, tenantId);
   }
   return state;
 }
@@ -101,8 +113,10 @@ export function buildPrivacyRouter(deps: PrivacyRouterDeps): Router {
       const q = readConsentQuerySchema.parse(req.query);
       // Audit-side-effect-free: this GET writes no audit row and persists no
       // consent record. It may still set a fresh subject cookie when the request
-      // carries none — session establishment, not tracking. See ADR-0019.
-      const { subjectKey, cookieValue } = resolveSubject(deps, req, res);
+      // carries no session of this tenant — session establishment, not tracking.
+      // See ADR-0019.
+      const tenantId = await resolveActiveTenantId(q.tenantKey);
+      const { subjectKey, cookieValue } = await resolveTenantSubject(deps, req, res, tenantId);
       const state = await deps.consent.resolveState({
         subjectKey,
         ...resolveGeo(deps.env, req),
@@ -156,6 +170,8 @@ export function buildPrivacyRouter(deps: PrivacyRouterDeps): Router {
     asyncHandler(async (req, res) => {
       const body = parsedBody(req, dataSubjectRequestInputSchema);
       const tenantId = await resolveActiveTenantId(body.tenantKey);
+      // No tenant check on the session: this reads and erases only rows of the
+      // named tenant, and a refusal would block a valid erasure (ADR-0019).
       const { subjectKey } = resolveSubject(deps, req, res);
       const result = await deps.consent.fulfilDataRequest({
         tenantId,
