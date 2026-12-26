@@ -19,6 +19,9 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 - **The API image upgrades its Alpine packages when it is built**, like the `ui`
   and `widget` images (CVE-2026-124747 in busybox).
+- **The `ui` and `widget` images use `nginx:1.30-alpine`** (Alpine 3.24, a
+  supported release). The unused `brotli` package is removed from the `ui`
+  image.
 - **The request log leaves out two more headers**, `X-Visitor-Session` and
   `Set-Cookie`.
 - **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).

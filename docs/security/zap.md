@@ -25,7 +25,7 @@ at `FAIL` threshold and writes the rest as warnings.
 `npm run security:zap`
 ([`scripts/zap-baseline.sh`](../../scripts/zap-baseline.sh)) runs the `zap-pr`
 job without GitHub Actions: it builds, serves `ui/dist` through `ui/nginx.conf`
-in the same `nginx:1.27-alpine` image, and runs `zap-baseline.py` against it
+in the same `nginx:1.30-alpine` image, and runs `zap-baseline.py` against it
 with the job's `rules.tsv` and `-a -j -I`. It needs Docker (it skips with a
 message when Docker is not running) and is not part of `check:all`, because the
 image is large and the AJAX spider takes minutes. Run it before merging a change
@@ -123,7 +123,7 @@ The `zap-pr` job originally served `ui/dist` with `npx http-server`, which sets
 none of those headers — so ZAP dutifully reported every one of them missing, on
 every pull request, and the job failed on the difference between the harness and
 production rather than on anything wrong with the change (#131). It now serves
-the bundle through `ui/nginx.conf` in the same `nginx:1.27-alpine` base the
+the bundle through `ui/nginx.conf` in the same `nginx:1.30-alpine` base the
 `ui/Dockerfile` runtime stage uses, so a header finding means a header is
 genuinely absent.
 
