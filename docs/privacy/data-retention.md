@@ -18,8 +18,11 @@ Personal network/location data is reduced **before it is persisted** by
 
 - **IP truncation** — the last octet of an IPv4 address (`203.0.113.42` →
   `203.0.113.0`) and the last 80 bits of an IPv6 address (`2001:db8:85a3:…` →
-  `2001:db8:85a3::`, the `/48` prefix) are zeroed. The full address is never
-  written to the database.
+  `2001:db8:85a3::`, the `/48` prefix) are zeroed. This applies to visitor
+  sessions and to audit records that have no signed-in user, such as a refused
+  request or a failed sign-in. Audit records and login sessions of signed-in
+  staff keep the full address, so that a misused staff account can be
+  investigated.
 - **Country-level geo only** — city and region are dropped; precise coordinates
   and postal codes are never captured. The planned geo-IP lookup must feed its
   result through `coarsenGeo` so only a country is stored.

@@ -11,6 +11,9 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 ### Changed
 
+- **Audit records with no signed-in user store a shortened IP address**, in the
+  same form as visitor sessions. Records of a signed-in user keep the full
+  address. ([ADR-0020](docs/adr/0020-geo-retention-minimization.md))
 - **The duplication check names the files it does not read.** jscpd drops a file
   over `maxLines` or `maxSize` without saying so; `npm run dupes` now lists
   those files first. Limits and exit codes are unchanged. (AFPP-319)
