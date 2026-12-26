@@ -80,6 +80,7 @@ describe.skipIf(!integrationDbUp)('visitor consent gate (integration)', () => {
     const consent = await agent
       .post('/api/v1/privacy/consent')
       .set('x-geo-country', 'DE')
+      .set('X-XSRF-TOKEN', gated.body.data.csrfToken as string)
       .send({ tenantKey: tenant.slug, purposes: { presence: 'granted' } });
     expect(consent.body.data.purposes.presence).toBe('granted');
 
@@ -179,6 +180,7 @@ describe.skipIf(!integrationDbUp)('visitor consent gate (integration)', () => {
     const withdrawn = await agent
       .post('/api/v1/privacy/consent/withdraw')
       .set('x-geo-country', 'US')
+      .set('X-XSRF-TOKEN', tracked.body.data.csrfToken as string)
       .send({ tenantKey: tenant.slug });
     expect(withdrawn.status).toBe(200);
     expect(withdrawn.body.data.purposes.presence).toBe('denied');

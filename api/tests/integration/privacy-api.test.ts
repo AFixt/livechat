@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
-import { AuditLog, ConsentRecord, Tenant } from '../../src/models/index.js';
+import { AuditLog, ConsentRecord, Tenant, VisitorSession } from '../../src/models/index.js';
 
 import { integrationDbUp, probeHarness } from './setup.js';
 
@@ -162,9 +162,11 @@ describe.skipIf(!integrationDbUp)('privacy API (integration)', () => {
       .post('/api/v1/privacy/consent')
       .set('x-geo-country', 'US')
       .send({ tenantKey: tenant.slug, purposes: { presence: 'granted' } });
+    const read = await agent.get('/api/v1/privacy/consent').query({ tenantKey: tenant.slug });
     const res = await agent
       .post('/api/v1/privacy/consent/withdraw')
       .set('x-geo-country', 'US')
+      .set('X-XSRF-TOKEN', read.body.data.csrfToken as string)
       .send({ tenantKey: tenant.slug });
     expect(res.status).toBe(200);
     expect(res.body.data.purposes.presence).toBe('denied');
@@ -173,6 +175,49 @@ describe.skipIf(!integrationDbUp)('privacy API (integration)', () => {
 
     const withdrawn = await AuditLog.findOne({ where: { action: 'privacy.consent_withdrawn' } });
     expect(withdrawn).not.toBeNull();
+  });
+
+  test('a visitor can read, grant and withdraw without a tracked session', async () => {
+    if (harness === null) return;
+    const agent = request.agent(harness.app);
+    const tenant = await seedTenant(`first-${Math.random().toString(36).slice(2, 8)}`);
+    const where = { tenantId: tenant.id };
+
+    // US: presence is allowed by default, so anything that tracks would show.
+    const read = await agent
+      .get('/api/v1/privacy/consent')
+      .set('x-geo-country', 'US')
+      .query({ tenantKey: tenant.slug });
+    expect(read.status).toBe(200);
+    const csrfToken = read.body.data.csrfToken as string;
+    expect(await VisitorSession.count({ where })).toBe(0);
+    expect(await ConsentRecord.count({ where })).toBe(0);
+
+    const grant = await agent
+      .post('/api/v1/privacy/consent')
+      .set('x-geo-country', 'US')
+      .set('X-XSRF-TOKEN', csrfToken)
+      .send({ tenantKey: tenant.slug, purposes: { presence: 'granted' } });
+    expect(grant.status).toBe(201);
+
+    const withdraw = await agent
+      .post('/api/v1/privacy/consent/withdraw')
+      .set('x-geo-country', 'US')
+      .set('X-XSRF-TOKEN', csrfToken)
+      .send({ tenantKey: tenant.slug });
+    expect(withdraw.status).toBe(200);
+    expect(withdraw.body.data.purposes.presence).toBe('denied');
+    expect(await VisitorSession.count({ where })).toBe(0);
+    expect(await ConsentRecord.count({ where })).toBe(2);
+  });
+
+  test('withdrawing with no session at all needs no token', async () => {
+    if (harness === null) return;
+    const tenant = await seedTenant(`nosess-${Math.random().toString(36).slice(2, 8)}`);
+    const res = await request(harness.app)
+      .post('/api/v1/privacy/consent/withdraw')
+      .send({ tenantKey: tenant.slug });
+    expect(res.status).toBe(200);
   });
 
   test('Sec-GPC header suppresses non-essential tracking in an opt-out state', async () => {

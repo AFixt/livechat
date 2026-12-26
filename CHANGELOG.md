@@ -27,6 +27,9 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
   staff socket on logout, forced sign-out and account switch. ([#225])
 - **`POST /visitor/session/forget` requires the visitor CSRF token** when the
   request carries a visitor session, like the other `/visitor` writes. ([#77])
+- **The `/privacy` POST routes require the visitor CSRF token** when the request
+  carries a visitor session. `GET /privacy/consent` now returns it as
+  `csrfToken`. ([#77])
 
 ## [0.5.0] - 2026-12-23
 
