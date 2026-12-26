@@ -92,11 +92,21 @@ supersede this section, not a rewrite of the engine.
 - `GET /privacy/consent` — read effective state so the widget can gate itself.
   Audit-side-effect-free: it writes no audit row and persists no consent record.
   It is not fully side-effect-free — a fresh signed subject cookie is set on the
-  response when the request carries none (session establishment, not tracking).
-  It also returns the `csrfToken` for the writes below, so a visitor can record,
-  withdraw or erase without `POST /visitor/session`, which may start tracking.
+  response when the request carries none, or one of another tenant (session
+  establishment, not tracking). It also returns the `csrfToken` for the writes
+  below, so a visitor can record, withdraw or erase without
+  `POST /visitor/session`, which may start tracking.
 - The three `POST` routes require that token in `X-XSRF-TOKEN` when the request
   carries a visitor session (#77). A request with no session needs no token.
+- `POST /privacy/consent` and `POST /privacy/consent/withdraw` accept a session
+  only for the tenant that the request names, and answer `403` for a session of
+  another tenant. A session with nothing stored is accepted.
+- `POST /privacy/data-request` does not refuse such a session. It reads and
+  erases only rows of the named tenant, and a refusal would block a valid
+  erasure.
+- Before `/privacy` is added to the widget CORS list, `GET /privacy/consent`
+  must also return the session value. A browser that blocks the cookie cannot
+  use the new session without it.
 - `POST /privacy/consent` — record a banner grant/deny.
 - `POST /privacy/consent/withdraw` — deny all non-essential purposes.
 - `POST /privacy/data-request` — data-subject access (export) and erasure.

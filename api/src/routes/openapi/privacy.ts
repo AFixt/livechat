@@ -27,12 +27,16 @@ const csrfNote =
   'CSRF-protected (#77): send the `csrfToken` from `GET /privacy/consent` as ' +
   '`X-XSRF-TOKEN`. A request with no session needs no token.';
 
+/** Which sessions the two consent writes accept. */
+const tenantNote = 'A session of another tenant gets a 403.';
+
 openApiRegistry.registerPath({
   method: 'get',
   path: '/privacy/consent',
   summary: 'The visitor’s effective consent state',
   description:
     `${subjectNote} Side-effect-free: writes no audit row and records no consent. ` +
+    'Starts a new session when the presented one belongs to another tenant. ' +
     'Also returns the `csrfToken` that the `/privacy` POST routes require.',
   tags: ['privacy'],
   security: visitorSecurity(),
@@ -50,7 +54,7 @@ openApiRegistry.registerPath({
   method: 'post',
   path: '/privacy/consent',
   summary: 'Record a consent decision',
-  description: `${subjectNote} Emits a privacy audit event. ${csrfNote}`,
+  description: `${subjectNote} Emits a privacy audit event. ${tenantNote} ${csrfNote}`,
   tags: ['privacy'],
   security: visitorSecurity(),
   request: { body: body(recordConsentInputSchema) },
@@ -64,7 +68,7 @@ openApiRegistry.registerPath({
   method: 'post',
   path: '/privacy/consent/withdraw',
   summary: 'Withdraw consent for every purpose',
-  description: `${subjectNote} Recorded with legal basis \`withdrawn\`. ${csrfNote}`,
+  description: `${subjectNote} Recorded with legal basis \`withdrawn\`. ${tenantNote} ${csrfNote}`,
   tags: ['privacy'],
   security: visitorSecurity(),
   request: { body: body(withdrawConsentInputSchema) },
@@ -84,7 +88,8 @@ openApiRegistry.registerPath({
     'erasure request disposes of them following the deployment’s configured ' +
     'retention strategy, so on-demand and scheduled disposal behave identically ' +
     '(#57). The audit row survives an erasure — it records that the request ' +
-    `happened without retaining what it was about. ${csrfNote}`,
+    'happened without retaining what it was about. Covers only the named ' +
+    `tenant. ${csrfNote}`,
   tags: ['privacy'],
   security: visitorSecurity(),
   request: { body: body(dataSubjectRequestInputSchema) },
