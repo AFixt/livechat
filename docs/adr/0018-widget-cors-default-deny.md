@@ -45,6 +45,8 @@ is a poor default for a credentialed, cross-origin endpoint.
    session belongs to, on the `/visitor` routes and in the `/visitor` socket
    handshake (added 2026-12-26). `POST /visitor/session` names its own tenant,
    so it starts a new session when the presented one belongs to another tenant.
+   `originAllowed()` reads the tenant from the same place as the route: the
+   query on a GET or HEAD, the body on any other method.
 
 ## Consequences
 

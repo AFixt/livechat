@@ -2,7 +2,7 @@ import { io as ioClient } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
-import { Chat, Tenant, VisitorSession } from '../../src/models/index.js';
+import { Chat, ConsentRecord, Tenant, VisitorSession } from '../../src/models/index.js';
 
 import { integrationDbUp, probeLiveHarness } from './setup.js';
 
@@ -236,6 +236,47 @@ describe.skipIf(!integrationDbUp)('visitor session and tenant origin (ADR-0018)'
 
     expect(res.body.data.sessionToken).toBe(visitor.token);
     expect(res.body.data.sessionId).toBe(visitor.sessionId);
+  });
+
+  test.each([
+    ['POST /visitor/session', {}],
+    ['POST /privacy/consent', { purposes: { presence: 'denied' } }],
+    ['POST /privacy/consent/withdraw', {}],
+    ['POST /privacy/data-request', { type: 'delete' }],
+  ])('%s checks the origin against the tenant that it acts on', async (route, fields) => {
+    const visitor = await visitorOfA();
+    const send = (query: string, type: string): Test =>
+      present(
+        request(harness!.baseUrl)
+          .post(`/api/v1${route.slice('POST '.length)}${query}`)
+          .type(type),
+        visitor,
+        SITE_B,
+      ).send({ tenantKey: 'origin-a', ...fields });
+    const consents = await ConsentRecord.count();
+    const before = (await VisitorSession.findByPk(visitor.sessionId!))?.toJSON();
+
+    for (const query of ['', '?tenantKey=origin-b', '?tenantKey=unknown']) {
+      for (const type of ['json', 'form']) {
+        const res = await send(query, type);
+        expect([query, type, res.status]).toEqual([query, type, 403]);
+        expect(JSON.stringify(res.body)).not.toContain(visitor.token);
+      }
+    }
+    expect(await ConsentRecord.count()).toBe(consents);
+    expect((await VisitorSession.findByPk(visitor.sessionId!))?.toJSON()).toEqual(before);
+  });
+
+  test('POST /visitor/session ignores a tenant in the query', async () => {
+    const visitor = await visitorOfA();
+    const res = await present(
+      request(harness!.baseUrl).post('/api/v1/visitor/session?tenantKey=origin-a'),
+      visitor,
+      SITE_B,
+    ).send({ tenantKey: 'origin-b' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.sessionToken).not.toBe(visitor.token);
   });
 
   test.each(['websocket', 'polling'] as const)(

@@ -4,17 +4,16 @@ import { ApiError } from '../utils/api-error.js';
 import type { RequestHandler } from 'express';
 
 /**
- * Resolve the tenant slug from a request. Accepts `?tenantKey=...` in the
- * query string or `body.tenantKey` — both forms are used by the widget
- * during init. Falls through to `undefined` when neither is set (let the
- * downstream validator produce the real 400).
+ * Resolve the slug of the tenant that a request acts on, from the same place as
+ * its route: `?tenantKey=...` on a GET or HEAD, `body.tenantKey` on any other
+ * method. Falls through to `undefined` when it is not set (let the downstream
+ * validator produce the real 400).
  */
 function resolveTenantKey(req: Parameters<RequestHandler>[0]): string | undefined {
-  const fromQuery = req.query.tenantKey;
-  if (typeof fromQuery === 'string') return fromQuery;
   const body = req.body as { tenantKey?: unknown } | undefined;
-  if (body !== undefined && typeof body.tenantKey === 'string') return body.tenantKey;
-  return undefined;
+  const tenantKey =
+    req.method === 'GET' || req.method === 'HEAD' ? req.query.tenantKey : body?.tenantKey;
+  return typeof tenantKey === 'string' ? tenantKey : undefined;
 }
 
 /**

@@ -167,7 +167,8 @@ async function runSessionInit(
   const userAgent = req.header('user-agent') ?? null;
   let subject = resolveSubject(deps, req, res);
   // A session of another tenant is treated as absent, so this one starts anew.
-  const ownerId = await sessionTenantId(deps, subject.subjectKey);
+  const presented = readVisitorSessionValue(req) !== undefined;
+  const ownerId = presented ? await sessionTenantId(deps, subject.subjectKey) : null;
   if (ownerId !== null && ownerId !== tenant.id) subject = mintSubject(deps, res);
   const { subjectKey, cookieValue } = subject;
 
