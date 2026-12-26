@@ -316,22 +316,20 @@ export function buildVisitorRouter(deps: VisitorRouterDeps): Router {
 
   // "Forget me" — the visitor revokes their own session (#79). Hard-deletes the
   // row (also serving geo-privacy deletion) and clears the cookie. Idempotent:
-  // an already-forgotten/expired cookie simply reports success.
+  // an already-forgotten or expired session still reports success, given the
+  // matching CSRF token. A request with no session at all needs no token.
   router.post(
     '/session/forget',
+    csrfProtection({ COOKIE_SECRET: deps.env.COOKIE_SECRET }),
     asyncHandler(async (req, res) => {
       // Header-first, like every other visitor route: a visitor whose browser
       // blocks the third-party cookie must still be able to forget their
       // session (#75, #79).
       const cookie = readVisitorSessionValue(req);
       if (cookie !== undefined) {
-        try {
-          // Deletes regardless of expiry, so a stale session's PII is still
-          // purged (geo-privacy deletion), not just its cookie cleared.
-          await deps.visitorSession.forgetByCookie(cookie);
-        } catch {
-          // Invalid/forged cookie — nothing to forget.
-        }
+        // Deletes regardless of expiry, so a stale session's PII is still
+        // purged (geo-privacy deletion), not just its cookie cleared.
+        await deps.visitorSession.forgetByCookie(cookie);
       }
       // Clearing only works when the attributes match the ones the cookie was
       // set with — a `SameSite=None; Secure; Partitioned` cookie is not cleared
