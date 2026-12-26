@@ -24,9 +24,11 @@ contributors can tell at a glance what "green" means.
   attached to the response via the `x-correlation-id` header. Inbound clients
   can pass their own ID; we honor it unchanged so logs can be correlated across
   the widget, UI, and API tiers.
-- Redact list: `authorization`, `cookie`, `x-xsrf-token`, `password`,
-  `password_hash`, `token`, `refreshToken`, `accessToken`. Applied in
-  `createLogger`; never turn off.
+- Redact list: the request headers `authorization`, `cookie`, `x-xsrf-token` and
+  `x-visitor-session`, the response header `set-cookie`, and `password`,
+  `password_hash`, `token`, `refreshToken`, `accessToken`, email addresses and
+  mail-server replies (#184). `createLogger` applies it and holds the full list;
+  never turn off.
 
 ### Lighthouse CI
 
