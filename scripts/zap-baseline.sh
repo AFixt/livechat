@@ -42,7 +42,7 @@
 #   ZAP_SKIP_BUILD   1 = do not run `npm run build` (ui/dist must exist).
 #   ZAP_IMAGE        ZAP image (default ghcr.io/zaproxy/zaproxy:stable, which is
 #                    what zaproxy/action-baseline runs).
-#   ZAP_NGINX_IMAGE  nginx image (default nginx:1.27-alpine, as in the job and
+#   ZAP_NGINX_IMAGE  nginx image (default nginx:1.30-alpine, as in the job and
 #                    ui/Dockerfile's runtime stage).
 #   ZAP_REPORT_DIR   Where the HTML and Markdown reports go
 #                    (default reports/zap, git-ignored).
@@ -52,7 +52,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 ZAP_IMAGE="${ZAP_IMAGE:-ghcr.io/zaproxy/zaproxy:stable}"
-NGINX_IMAGE="${ZAP_NGINX_IMAGE:-nginx:1.27-alpine}"
+NGINX_IMAGE="${ZAP_NGINX_IMAGE:-nginx:1.30-alpine}"
 REPORT_DIR="${ZAP_REPORT_DIR:-$ROOT/reports/zap}"
 RULES_FILE="$ROOT/.github/zap/rules.tsv"
 # The job's cmd_options. -a alpha passive rules, -j AJAX spider (the console is

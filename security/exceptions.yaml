@@ -215,21 +215,6 @@ exceptions:
     status: active
     issue: 60
 
-  - id: hadolint-apk-nopin
-    tool: hadolint
-    source: .hadolint.yaml (ignored)
-    rules:
-      - DL3018
-    owner: "@AFixt/security"
-    reason: >-
-      `apk add --no-cache brotli` in ui/Dockerfile. Alpine package versions track
-      the base image's repo snapshot, so a hard pin breaks on the next base bump
-      for no security gain; --no-cache already avoids a stale index.
-    added: 2026-08-16
-    expires: 2027-02-16
-    status: active
-    issue: 60
-
   - id: trivy-nginx-root
     tool: trivy
     source: .trivyignore (exp:2027-02-16)
