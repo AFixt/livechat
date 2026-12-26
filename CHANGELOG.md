@@ -25,7 +25,9 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 - **The pre-push hook runs the fleet secret scan first.** It scans only the
   commits being pushed, before `check:all` starts, and also covers tag-only
-  pushes, which skip `check:all`.
+  pushes, which skip `check:all`. It blocks on unverified matches too; mark a
+  false positive with `trufflehog:ignore` on the same line.
+  ([ADR-0023](docs/adr/0023-fleet-secret-scan-on-pre-push.md))
 - **The API image upgrades its Alpine packages when it is built**, like the `ui`
   and `widget` images (CVE-2026-124747 in busybox).
 - **The `ui` and `widget` images use `nginx:1.30-alpine`** (Alpine 3.24, a

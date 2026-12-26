@@ -10,9 +10,9 @@ import { defineConfig } from 'vitest/config';
  * hands the name back to jsdom, so the suites exercise real jsdom `Storage`
  * rather than a hand-rolled stub.
  *
- * Node 22 is still the supported runtime (`engines: >=22 <23`). This only stops
- * an out-of-range Node from silently blocking the pre-push gate; it is not an
- * endorsement of running the project on a newer one.
+ * Node 22 is still the supported runtime (`engines: >=22.22.2 <23`). This only
+ * stops an out-of-range Node from silently blocking the pre-push gate; it is
+ * not an endorsement of running the project on a newer one.
  *
  * Pass the flag only when this Node accepts it, and ask Node rather than
  * inferring it from the presence of the globals. `--no-experimental-webstorage`

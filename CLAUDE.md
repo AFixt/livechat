@@ -101,7 +101,8 @@ Per issue #1 — the full stack is the mandate, not a suggestion:
 - Husky pre-commit (`lint-staged` + `tsc-files --noEmit` + `trufflehog` secret
   scan of staged files)
 - Husky commit-msg (`commitlint` / Conventional Commits)
-- Husky pre-push (`npm run check:all`)
+- Husky pre-push (fleet secret scan of the pushed commits, which also blocks on
+  unverified matches, then `npm run check:all`; ADR-0023)
 - ESLint flat config (`eslint.config.js`) with `@typescript-eslint`
   `strict-type-checked` and `stylistic-type-checked`, plus `react`,
   `react-hooks`, `react-refresh`, `sonarjs`, `security`, `unicorn`, `import-x`,
