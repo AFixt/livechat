@@ -21,6 +21,8 @@ export function createLogger(
         'req.headers.authorization',
         'req.headers.cookie',
         'req.headers["x-xsrf-token"]',
+        'req.headers["x-visitor-session"]',
+        'res.headers["set-cookie"]',
         'password',
         'password_hash',
         'token',

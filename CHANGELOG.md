@@ -19,6 +19,8 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 - **The API image upgrades its Alpine packages when it is built**, like the `ui`
   and `widget` images (CVE-2026-124747 in busybox).
+- **The request log leaves out two more headers**, `X-Visitor-Session` and
+  `Set-Cookie`.
 - **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).
 - **`ws` 8.23.1 → 8.23.4** (GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w, denial
   of service). Socket.IO uses it for every WebSocket connection.
