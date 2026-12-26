@@ -12,7 +12,11 @@ This runbook assumes:
 - `doctl` configured locally with a PAT that has `read,write` on the apps +
   databases scopes.
 - An S3-compatible bucket + credentials for chat attachments.
-- An SMTP relay for outgoing mail.
+- An SMTP relay for outgoing mail that supports TLS 1.2 or later (1.3 for hybrid
+  post-quantum key exchange), either STARTTLS or implicit TLS on port 465, with
+  a certificate that verifies. In production the API sends no mail without it:
+  the failure is logged as `email send failed` and the request that triggered
+  the mail still succeeds. `ALLOW_PLAINTEXT_BACKENDS` does not relax this.
 
 ## DigitalOcean App Platform (primary)
 

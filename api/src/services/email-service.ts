@@ -29,7 +29,7 @@ function describeSendFailure(err: unknown): SendFailure {
 }
 
 interface EmailDeps {
-  env: Pick<Env, 'SMTP_HOST' | 'SMTP_PORT' | 'SMTP_FROM' | 'APP_URL'>;
+  env: Pick<Env, 'NODE_ENV' | 'SMTP_HOST' | 'SMTP_PORT' | 'SMTP_FROM' | 'APP_URL'>;
   logger: Logger;
 }
 
@@ -44,7 +44,13 @@ export function createEmailService(deps: EmailDeps) {
     host: deps.env.SMTP_HOST,
     port: deps.env.SMTP_PORT,
     secure: deps.env.SMTP_PORT === 465,
-    ignoreTLS: true,
+    // Upgrade with STARTTLS whenever the relay offers it, and in production
+    // refuse to send without TLS: mail carries tokenized links and chat
+    // transcripts (#216). Local MailHog offers no STARTTLS, so development and
+    // tests stay on opportunistic upgrade. ALLOW_PLAINTEXT_BACKENDS does not
+    // apply here: a mail relay is usually outside the stack's private network.
+    requireTLS: deps.env.NODE_ENV === 'production',
+    tls: { minVersion: 'TLSv1.2' },
   });
 
   /**
