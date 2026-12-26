@@ -13,6 +13,9 @@ RUN npm ci --workspaces --include-workspace-root --omit=dev --engine-strict=fals
     && mkdir -p shared/node_modules api/node_modules
 
 FROM node:22-alpine AS runtime
+# Patch the base image's OS packages, as the ui and widget images do: the base
+# tag can lag the Alpine repo it points at.
+RUN apk upgrade --no-cache
 WORKDIR /app
 ENV NODE_ENV=production
 
@@ -35,8 +38,8 @@ COPY shared/package.json shared/
 COPY shared/src shared/src
 
 # Remove npm and corepack from the runtime image (#132). The base image's
-# bundled npm carries its own vendored dependency tree, which is where every
-# vulnerability `trivy image` reports against this image comes from — a
+# bundled npm carries its own vendored dependency tree, with its own
+# vulnerabilities. When #132 was fixed, `trivy image` reported there a
 # CRITICAL in `tar` (CVE-2026-59873) plus seven HIGHs in `brace-expansion`,
 # `ip-address`, `picomatch` and `sigstore`. None are ours: `tar` does not
 # appear in package-lock.json at all.
