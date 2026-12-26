@@ -45,10 +45,14 @@ async function grantPresenceConsent(page: Page): Promise<void> {
   // visitor cookie (SameSite=Lax) is sent and the subject key matches the one
   // the widget just established.
   const status = await page.evaluate(async (tenantKey: string) => {
+    const state = await fetch(`/api/v1/privacy/consent?tenantKey=${tenantKey}`, {
+      credentials: 'include',
+    });
+    const { data } = (await state.json()) as { data: { csrfToken: string } };
     const res = await fetch('/api/v1/privacy/consent', {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': data.csrfToken },
       body: JSON.stringify({
         tenantKey,
         purposes: { presence: 'granted', analytics: 'granted' },

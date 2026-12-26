@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
-import { Tenant, VisitorSession } from '../../src/models/index.js';
+import { ConsentRecord, Tenant, VisitorSession } from '../../src/models/index.js';
 
 import { integrationDbUp, probeHarness } from './setup.js';
 
@@ -146,6 +146,33 @@ describe.skipIf(!integrationDbUp)('CSRF protection on visitor write routes (#77)
 
     expect(res.status).toBe(403);
     expect(await VisitorSession.findByPk(sessionId)).not.toBeNull();
+  });
+
+  test.each([
+    ['refusing consent', '/consent', { purposes: { presence: 'denied' } }, undefined],
+    ['refusing consent', '/consent', { purposes: { presence: 'denied' } }, 'not-the-real-token'],
+    ['withdrawing consent', '/consent/withdraw', {}, undefined],
+    ['withdrawing consent', '/consent/withdraw', {}, 'not-the-real-token'],
+  ])('%s (%s) without the right token is rejected (403) and changes nothing', async (...args) => {
+    if (harness === null) return;
+    const [, path, payload, token] = args;
+    const { cookie, sessionId } = await bootstrapVisitor(harness.app, 'csrf-t');
+    const session = await VisitorSession.findByPk(sessionId);
+    expect(session).not.toBeNull();
+    const where = { subjectKey: session!.sessionCookieHash };
+    const recordsBefore = await ConsentRecord.count({ where });
+    expect(recordsBefore).toBeGreaterThan(0);
+
+    const req = request(harness.app)
+      .post(`/api/v1/privacy${path}`)
+      .set('cookie', `livechat_visitor=${cookie}`)
+      .set('x-geo-country', 'US');
+    if (token !== undefined) req.set('X-XSRF-TOKEN', token);
+    const res = await req.send({ tenantKey: 'csrf-t', ...payload });
+
+    expect(res.status).toBe(403);
+    expect(await VisitorSession.findByPk(sessionId)).not.toBeNull();
+    expect(await ConsentRecord.count({ where })).toBe(recordsBefore);
   });
 
   test('"forget me" without any session needs no token (200)', async () => {

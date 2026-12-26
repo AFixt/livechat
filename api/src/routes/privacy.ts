@@ -9,6 +9,7 @@ import {
 } from '@livechat/shared';
 import { Router, type Request, type Response } from 'express';
 
+import { computeCsrfToken, csrfProtection } from '../middlewares/csrf.js';
 import { parsedBody, validate } from '../middlewares/validate.js';
 import { asyncHandler } from '../utils/async-handler.js';
 
@@ -86,7 +87,7 @@ async function recordBannerDecision(args: BannerDecisionArgs): Promise<Effective
 
 /**
  * Build the `/privacy` sub-router — visitor-facing consent + data-subject APIs.
- * Cookie-scoped (no JWT), like `/visitor`.
+ * Cookie-scoped (no JWT) and CSRF-protected on writes, like `/visitor`.
  * @param deps - Env + consent + visitor-session services.
  * @returns Express router.
  */
@@ -101,18 +102,23 @@ export function buildPrivacyRouter(deps: PrivacyRouterDeps): Router {
       // Audit-side-effect-free: this GET writes no audit row and persists no
       // consent record. It may still set a fresh subject cookie when the request
       // carries none — session establishment, not tracking. See ADR-0019.
-      const { subjectKey } = resolveSubject(deps, req, res);
+      const { subjectKey, cookieValue } = resolveSubject(deps, req, res);
       const state = await deps.consent.resolveState({
         subjectKey,
         ...resolveGeo(deps.env, req),
         gpc: detectGpc(req, q.gpc),
       });
-      res.json({ success: true, data: state });
+      // The CSRF token for the POST routes below comes from here, so a visitor can
+      // record, withdraw or erase without `POST /visitor/session`, which may start
+      // tracking.
+      const csrfToken = computeCsrfToken(cookieValue, deps.env.COOKIE_SECRET);
+      res.json({ success: true, data: { ...state, csrfToken } });
     }),
   );
 
   router.post(
     '/consent',
+    csrfProtection({ COOKIE_SECRET: deps.env.COOKIE_SECRET }),
     validate({ body: recordConsentInputSchema }),
     asyncHandler(async (req, res) => {
       const body = parsedBody(req, recordConsentInputSchema);
@@ -127,6 +133,7 @@ export function buildPrivacyRouter(deps: PrivacyRouterDeps): Router {
 
   router.post(
     '/consent/withdraw',
+    csrfProtection({ COOKIE_SECRET: deps.env.COOKIE_SECRET }),
     validate({ body: withdrawConsentInputSchema }),
     asyncHandler(async (req, res) => {
       const body = parsedBody(req, withdrawConsentInputSchema);
@@ -144,6 +151,7 @@ export function buildPrivacyRouter(deps: PrivacyRouterDeps): Router {
 
   router.post(
     '/data-request',
+    csrfProtection({ COOKIE_SECRET: deps.env.COOKIE_SECRET }),
     validate({ body: dataSubjectRequestInputSchema }),
     asyncHandler(async (req, res) => {
       const body = parsedBody(req, dataSubjectRequestInputSchema);

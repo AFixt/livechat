@@ -22,18 +22,25 @@ const subjectNote =
   'Subject is the anonymous key derived from the visitor cookie. A request ' +
   'without one is issued a fresh cookie so the decision has something to attach to.';
 
+/** How the write routes are guarded, and where a client gets the token. */
+const csrfNote =
+  'CSRF-protected (#77): send the `csrfToken` from `GET /privacy/consent` as ' +
+  '`X-XSRF-TOKEN`. A request with no session needs no token.';
+
 openApiRegistry.registerPath({
   method: 'get',
   path: '/privacy/consent',
   summary: 'The visitor’s effective consent state',
-  description: `${subjectNote} Side-effect-free: writes no audit row and records no consent.`,
+  description:
+    `${subjectNote} Side-effect-free: writes no audit row and records no consent. ` +
+    'Also returns the `csrfToken` that the `/privacy` POST routes require.',
   tags: ['privacy'],
   security: visitorSecurity(),
   request: { query: readConsentQuerySchema },
   responses: {
     200: json(
-      'The resolved per-purpose state, jurisdiction, and legal basis.',
-      envelope(effectiveConsentStateSchema),
+      'The resolved per-purpose state, jurisdiction, legal basis, and CSRF token.',
+      envelope(effectiveConsentStateSchema.extend({ csrfToken: z.string() })),
     ),
     ...errors(400),
   },
@@ -43,13 +50,13 @@ openApiRegistry.registerPath({
   method: 'post',
   path: '/privacy/consent',
   summary: 'Record a consent decision',
-  description: `${subjectNote} Emits a privacy audit event.`,
+  description: `${subjectNote} Emits a privacy audit event. ${csrfNote}`,
   tags: ['privacy'],
   security: visitorSecurity(),
   request: { body: body(recordConsentInputSchema) },
   responses: {
     201: json('The resulting effective state.', envelope(effectiveConsentStateSchema)),
-    ...errors(400),
+    ...errors(400, 403),
   },
 });
 
@@ -57,13 +64,13 @@ openApiRegistry.registerPath({
   method: 'post',
   path: '/privacy/consent/withdraw',
   summary: 'Withdraw consent for every purpose',
-  description: `${subjectNote} Recorded with legal basis \`withdrawn\`.`,
+  description: `${subjectNote} Recorded with legal basis \`withdrawn\`. ${csrfNote}`,
   tags: ['privacy'],
   security: visitorSecurity(),
   request: { body: body(withdrawConsentInputSchema) },
   responses: {
     200: json('The resulting effective state.', envelope(effectiveConsentStateSchema)),
-    ...errors(400),
+    ...errors(400, 403),
   },
 });
 
@@ -77,7 +84,7 @@ openApiRegistry.registerPath({
     'erasure request disposes of them following the deployment’s configured ' +
     'retention strategy, so on-demand and scheduled disposal behave identically ' +
     '(#57). The audit row survives an erasure — it records that the request ' +
-    'happened without retaining what it was about.',
+    `happened without retaining what it was about. ${csrfNote}`,
   tags: ['privacy'],
   security: visitorSecurity(),
   request: { body: body(dataSubjectRequestInputSchema) },
@@ -94,6 +101,6 @@ openApiRegistry.registerPath({
         }),
       ),
     ),
-    ...errors(400),
+    ...errors(400, 403),
   },
 });

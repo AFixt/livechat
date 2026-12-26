@@ -20,6 +20,7 @@ type Harness = Awaited<ReturnType<typeof probeHarness>>;
 
 interface Subject {
   cookie: string;
+  csrf: string;
   sessionId: string;
   chatId: string;
 }
@@ -66,7 +67,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
   /**
    * Create a visitor with a chat, a message, and a consent record.
    * @param name - Customer name, so each subject is distinguishable.
-   * @returns The visitor's cookie and the ids of their rows.
+   * @returns The visitor's cookie, CSRF token and the ids of their rows.
    */
   async function seedSubject(name: string): Promise<Subject> {
     const boot = await request(app).post('/api/v1/visitor/session').send({ tenantKey: 'dsr-t' });
@@ -84,6 +85,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     await request(app)
       .post('/api/v1/privacy/consent')
       .set('Cookie', cookie)
+      .set('X-XSRF-TOKEN', csrf)
       .send({ tenantKey: 'dsr-t', purposes: { presence: 'granted' } })
       .expect(201);
 
@@ -95,7 +97,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     const chatId = chat.body.data.chat.id as string;
     const created = await Chat.findByPk(chatId);
     expect(created).not.toBeNull();
-    return { cookie, sessionId: created!.visitorSessionId, chatId };
+    return { cookie, csrf, sessionId: created!.visitorSessionId, chatId };
   }
 
   test('an access request returns the subject’s own data', async () => {
@@ -105,6 +107,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     const res = await request(app)
       .post('/api/v1/privacy/data-request')
       .set('Cookie', subject.cookie)
+      .set('X-XSRF-TOKEN', subject.csrf)
       .send({ tenantKey: 'dsr-t', type: 'export' });
 
     expect(res.status).toBe(200);
@@ -125,6 +128,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     const res = await request(app)
       .post('/api/v1/privacy/data-request')
       .set('Cookie', mine.cookie)
+      .set('X-XSRF-TOKEN', mine.csrf)
       .send({ tenantKey: 'dsr-t', type: 'export' })
       .expect(200);
 
@@ -140,6 +144,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     const res = await request(app)
       .post('/api/v1/privacy/data-request')
       .set('Cookie', subject.cookie)
+      .set('X-XSRF-TOKEN', subject.csrf)
       .send({ tenantKey: 'dsr-t', type: 'delete' });
 
     expect(res.status).toBe(200);
@@ -165,6 +170,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     await request(app)
       .post('/api/v1/privacy/data-request')
       .set('Cookie', subject.cookie)
+      .set('X-XSRF-TOKEN', subject.csrf)
       .send({ tenantKey: 'dsr-t', type: 'delete' })
       .expect(200);
 
@@ -183,6 +189,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     const res = await request(deleteApp)
       .post('/api/v1/privacy/data-request')
       .set('Cookie', subject.cookie)
+      .set('X-XSRF-TOKEN', subject.csrf)
       .send({ tenantKey: 'dsr-t', type: 'delete' });
 
     expect(res.status).toBe(200);
@@ -200,6 +207,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     await request(deleteApp)
       .post('/api/v1/privacy/data-request')
       .set('Cookie', subject.cookie)
+      .set('X-XSRF-TOKEN', subject.csrf)
       .send({ tenantKey: 'dsr-t', type: 'delete' })
       .expect(200);
 
@@ -208,6 +216,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     const res = await request(deleteApp)
       .post('/api/v1/privacy/data-request')
       .set('Cookie', subject.cookie)
+      .set('X-XSRF-TOKEN', subject.csrf)
       .send({ tenantKey: 'dsr-t', type: 'export' })
       .expect(200);
 
@@ -224,6 +233,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     const res = await request(app)
       .post('/api/v1/privacy/data-request')
       .set('Cookie', subject.cookie)
+      .set('X-XSRF-TOKEN', subject.csrf)
       .send({ tenantKey: 'dsr-t', type: 'export' })
       .expect(200);
 
@@ -235,5 +245,79 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
     });
     expect(audit).not.toBeNull();
     expect(audit?.action).toBe('privacy.data_request');
+  });
+
+  /**
+   * Count every row an erasure would remove for a subject.
+   * @param subject - The seeded subject.
+   * @param subjectKey - The subject's consent key.
+   * @returns Row counts by kind.
+   */
+  async function rowsOf(subject: Subject, subjectKey: string): Promise<Record<string, number>> {
+    return {
+      sessions: await VisitorSession.count({ where: { id: subject.sessionId } }),
+      chats: await Chat.count({ where: { id: subject.chatId } }),
+      messages: await ChatMessage.count({ where: { chatId: subject.chatId } }),
+      consentRecords: await ConsentRecord.count({ where: { subjectKey } }),
+    };
+  }
+
+  // Uses `deleteApp`: the default `anonymize` strategy keeps the rows, so their
+  // survival would prove nothing.
+  test.each([
+    ['no token', undefined],
+    ['a wrong token', 'not-the-real-token'],
+  ])('erasure with %s is rejected (403) and keeps every row (#77)', async (_label, token) => {
+    if (harness === null) return;
+    const subject = await seedSubject('Margaret');
+    const session = await VisitorSession.findByPk(subject.sessionId);
+    const subjectKey = session!.sessionCookieHash;
+    const before = await rowsOf(subject, subjectKey);
+    expect(Object.values(before).every((n) => n > 0)).toBe(true);
+
+    const req = request(deleteApp)
+      .post('/api/v1/privacy/data-request')
+      .set('Cookie', subject.cookie);
+    if (token !== undefined) req.set('X-XSRF-TOKEN', token);
+    const res = await req.send({ tenantKey: 'dsr-t', type: 'delete' });
+
+    expect(res.status).toBe(403);
+    expect(await rowsOf(subject, subjectKey)).toEqual(before);
+  });
+
+  test('a visitor with an expired session can still get a token and erase', async () => {
+    if (harness === null) return;
+    const subject = await seedSubject('Hedy');
+    await VisitorSession.update(
+      { firstSeenAt: new Date(Date.now() - 721 * 60 * 60 * 1000) },
+      { where: { id: subject.sessionId } },
+    );
+    await request(deleteApp)
+      .get('/api/v1/visitor/chats/current')
+      .set('Cookie', subject.cookie)
+      .expect(401);
+    const session = await VisitorSession.findByPk(subject.sessionId);
+    const subjectKey = session!.sessionCookieHash;
+    const before = await rowsOf(subject, subjectKey);
+
+    const read = await request(deleteApp)
+      .get('/api/v1/privacy/consent')
+      .set('Cookie', subject.cookie)
+      .query({ tenantKey: 'dsr-t' })
+      .expect(200);
+    expect(await rowsOf(subject, subjectKey)).toEqual(before);
+
+    await request(deleteApp)
+      .post('/api/v1/privacy/data-request')
+      .set('Cookie', subject.cookie)
+      .set('X-XSRF-TOKEN', read.body.data.csrfToken as string)
+      .send({ tenantKey: 'dsr-t', type: 'delete' })
+      .expect(200);
+    expect(await rowsOf(subject, subjectKey)).toEqual({
+      sessions: 0,
+      chats: 0,
+      messages: 0,
+      consentRecords: 0,
+    });
   });
 });
