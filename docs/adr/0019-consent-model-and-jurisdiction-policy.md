@@ -98,15 +98,6 @@ supersede this section, not a rewrite of the engine.
   `POST /visitor/session`, which may start tracking.
 - The three `POST` routes require that token in `X-XSRF-TOKEN` when the request
   carries a visitor session (#77). A request with no session needs no token.
-- `POST /privacy/consent` and `POST /privacy/consent/withdraw` accept a session
-  only for the tenant that the request names, and answer `403` for a session of
-  another tenant. A session with nothing stored is accepted.
-- `POST /privacy/data-request` does not refuse such a session. It reads and
-  erases only rows of the named tenant, and a refusal would block a valid
-  erasure.
-- Before `/privacy` is added to the widget CORS list, `GET /privacy/consent`
-  must also return the session value. A browser that blocks the cookie cannot
-  use the new session without it.
 - `POST /privacy/consent` — record a banner grant/deny.
 - `POST /privacy/consent/withdraw` — deny all non-essential purposes.
 - `POST /privacy/data-request` — data-subject access (export) and erasure.
@@ -124,6 +115,18 @@ supersede this section, not a rewrite of the engine.
   consent records go either way — they are keyed to that subject and hold a
   minimized IP — while the `audit_logs` row survives, which is what records that
   the request happened without retaining the data it was about.
+- `POST /privacy/consent` and `POST /privacy/consent/withdraw` accept a session
+  only for the tenant that the request names, and answer `403` for a session of
+  another tenant. A session with nothing stored is accepted.
+- `POST /privacy/data-request` does not refuse such a session. It reads and
+  erases only rows of the named tenant, and a refusal would block a valid
+  erasure. The request covers the rows of the session that it presents. A
+  session that `GET /privacy/consent` has just started has none. A client that
+  needs the rows of an earlier session must send that session and its own token,
+  which the `GET` returns when it names the tenant of that session.
+- Before `/privacy` is added to the widget CORS list, `GET /privacy/consent`
+  must also return the session value. A browser that blocks the cookie cannot
+  use the new session without it.
 
 ### 5. Decision audit trail on `audit_logs`
 

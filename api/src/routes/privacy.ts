@@ -92,7 +92,7 @@ async function recordBannerDecision(args: BannerDecisionArgs): Promise<Effective
   // URL) would keep being retained and heartbeated after opting out, which is
   // the exact harm the gate exists to prevent. Idempotent when untracked.
   if (state.purposes.presence !== 'granted') {
-    await deps.visitorSession.forgetBySubjectKey(subjectKey);
+    await deps.visitorSession.forgetBySubjectKey(subjectKey, tenantId);
   }
   return state;
 }

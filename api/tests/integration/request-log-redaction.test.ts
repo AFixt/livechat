@@ -6,7 +6,7 @@ import { createLogger } from '../../src/config/logger.js';
 import { Invitation, Tenant, User } from '../../src/models/index.js';
 import { createServices } from '../../src/services/index.js';
 
-import { integrationDbUp, probeHarness, waitUntil } from './setup.js';
+import { integrationDbUp, probeHarness, visitorCookieOf, waitUntil } from './setup.js';
 
 import type { Express } from 'express';
 import type { Logger } from 'pino';
@@ -99,7 +99,7 @@ describe.skipIf(!integrationDbUp)('request log redaction', () => {
       .set('x-correlation-id', correlationId)
       .send({ tenantKey: 'log-t' });
     expect(res.status).toBe(201);
-    const value = /livechat_visitor=([^;]+)/.exec(String(res.headers['set-cookie']))?.[1];
+    const value = visitorCookieOf(res);
     if (value === undefined) throw new Error('no visitor cookie in the response');
     await waitForRequestLine(correlationId);
     return value;

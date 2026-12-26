@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
 import { Chat, ConsentRecord, Tenant, VisitorSession } from '../../src/models/index.js';
 
-import { integrationDbUp, probeLiveHarness } from './setup.js';
+import { integrationDbUp, probeLiveHarness, visitorCookieOf } from './setup.js';
 
 import type { Response, Test } from 'supertest';
 
@@ -195,7 +195,7 @@ describe.skipIf(!integrationDbUp)('visitor session and tenant origin (ADR-0018)'
     const read = await request(harness!.baseUrl)
       .get('/api/v1/privacy/consent?tenantKey=origin-a')
       .set('origin', SITE_A);
-    const token = /livechat_visitor=([^;]+)/.exec(String(read.headers['set-cookie']))?.[1];
+    const token = visitorCookieOf(read);
     const visitor: Visitor = {
       token: decodeURIComponent(token!),
       csrf: read.body.data.csrfToken as string,

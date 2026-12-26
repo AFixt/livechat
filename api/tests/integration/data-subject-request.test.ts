@@ -11,7 +11,7 @@ import {
 } from '../../src/models/index.js';
 import { createServices } from '../../src/services/index.js';
 
-import { integrationDbUp, probeHarness } from './setup.js';
+import { addOlderConsentAt, integrationDbUp, probeHarness } from './setup.js';
 
 import type { Env } from '../../src/config/env.js';
 import type { Express } from 'express';
@@ -338,21 +338,7 @@ describe.skipIf(!integrationDbUp)('data-subject access and erasure (#121)', () =
       const subjectKey = session!.sessionCookieHash;
       const own = { where: { subjectKey, tenantId: session!.tenantId }, raw: true };
       const record = await ConsentRecord.findOne({ where: own.where });
-      // An older record of the same subject at the other tenant.
-      const { jurisdiction, legalBasis, source, ruleVersion, purposes } = record!;
-      await ConsentRecord.create({
-        tenantId: other.id,
-        visitorSessionId: null,
-        subjectKey,
-        jurisdiction,
-        legalBasis,
-        source,
-        ruleVersion,
-        purposes,
-        ipHash: null,
-        userAgent: null,
-        createdAt: new Date(0),
-      });
+      await addOlderConsentAt(record!, other.id);
       const readRows = async (): Promise<unknown[]> => [
         (await VisitorSession.findByPk(subject.sessionId))?.toJSON(),
         (await Chat.findByPk(subject.chatId))?.toJSON(),

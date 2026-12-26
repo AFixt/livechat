@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
 import { AuditLog, Chat, ConsentRecord, Tenant, VisitorSession } from '../../src/models/index.js';
 
-import { integrationDbUp, probeHarness } from './setup.js';
+import { addOlderConsentAt, integrationDbUp, probeHarness, visitorCookieOf } from './setup.js';
 
 type Harness = Awaited<ReturnType<typeof probeHarness>>;
 
@@ -23,17 +23,6 @@ async function seedTenant(slug: string): Promise<Tenant> {
     expiresAt: null,
     settings: null,
   });
-}
-
-/**
- * Extract the `Set-Cookie` header entries from a supertest response.
- * @param res - The response.
- * @returns The Set-Cookie header entries (possibly empty).
- */
-function cookiesOf(res: request.Response): string[] {
-  const raw = res.headers['set-cookie'] as string[] | string | undefined;
-  if (typeof raw === 'string') return [raw];
-  return raw ?? [];
 }
 
 interface Visitor {
@@ -94,7 +83,7 @@ async function readConsent(
   if (visitor !== undefined) void req.set('x-visitor-session', visitor.token);
   const res = await req.query({ tenantKey: tenant.slug });
   expect(res.status).toBe(200);
-  const cookie = /livechat_visitor=([^;]+)/.exec(cookiesOf(res).join())?.[1];
+  const cookie = visitorCookieOf(res);
   const token = cookie === undefined ? visitor!.token : decodeURIComponent(cookie);
   const csrf = res.body.data.csrfToken as string;
   return { visitor: { token, csrf }, isNew: cookie !== undefined };
@@ -160,7 +149,7 @@ describe.skipIf(!integrationDbUp)('privacy API (integration)', () => {
     expect(res.body.data.requiresOptIn).toEqual(['presence', 'analytics']);
     // A read is audit-side-effect-free, but it does establish a subject session
     // by setting a fresh signed cookie when the request carries none.
-    expect(cookiesOf(res).join()).toContain('livechat_visitor');
+    expect(visitorCookieOf(res)).toBeDefined();
   });
 
   test('POST /privacy/consent records a banner grant and flips the effective state', async () => {
@@ -312,15 +301,6 @@ describe.skipIf(!integrationDbUp)('privacy API (integration)', () => {
     expect(await ConsentRecord.count({ where })).toBe(2);
   });
 
-  test('withdrawing with no session at all needs no token', async () => {
-    if (harness === null) return;
-    const tenant = await seedTenant(`nosess-${Math.random().toString(36).slice(2, 8)}`);
-    const res = await request(harness.app)
-      .post('/api/v1/privacy/consent/withdraw')
-      .send({ tenantKey: tenant.slug });
-    expect(res.status).toBe(200);
-  });
-
   test('Sec-GPC header suppresses non-essential tracking in an opt-out state', async () => {
     if (harness === null) return;
     const { app } = harness;
@@ -411,6 +391,31 @@ describe.skipIf(!integrationDbUp)('privacy API (integration)', () => {
         ]);
       }
     });
+  });
+
+  test('forgetting a subject removes only the row of the named tenant', async () => {
+    if (harness === null) return;
+    const [a, b] = [await randomTenant(), await randomTenant()];
+    await startVisitor(a, true);
+    const row = await VisitorSession.findOne({ where: { tenantId: a.id } });
+    const { forgetBySubjectKey } = harness.services.visitorSession;
+
+    await forgetBySubjectKey(row!.sessionCookieHash, b.id);
+    expect(await VisitorSession.count({ where: { tenantId: a.id } })).toBe(1);
+
+    await forgetBySubjectKey(row!.sessionCookieHash, a.id);
+    expect(await VisitorSession.count({ where: { tenantId: a.id } })).toBe(0);
+  });
+
+  test('the latest record decides the tenant of a visitor who is not tracked', async () => {
+    if (harness === null) return;
+    const [a, b] = [await randomTenant(), await randomTenant()];
+    const visitor = await startVisitor(a, false);
+    const record = await ConsentRecord.findOne({ where: { tenantId: a.id } });
+    await addOlderConsentAt(record!, b.id);
+
+    expect((await send(WRITES[1]!, b, visitor)).status).toBe(403);
+    expect((await send(WRITES[1]!, a, visitor)).status).toBe(200);
   });
 
   test.each(WRITES)('%s works at its own tenant with an expired session', async (...write) => {

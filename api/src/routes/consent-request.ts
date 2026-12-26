@@ -92,6 +92,7 @@ export async function isOtherTenantsSession(
   subjectKey: string,
   tenantId: string,
 ): Promise<boolean> {
+  // A subject that was just minted has nothing stored, so this saves two lookups.
   if (readVisitorSessionValue(req) === undefined) return false;
   const ownerId = await sessionTenantId(deps, subjectKey);
   return ownerId !== null && ownerId !== tenantId;
