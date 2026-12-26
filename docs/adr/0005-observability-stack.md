@@ -24,11 +24,19 @@ contributors can tell at a glance what "green" means.
   attached to the response via the `x-correlation-id` header. Inbound clients
   can pass their own ID; we honor it unchanged so logs can be correlated across
   the widget, UI, and API tiers.
-- Redact list: the request headers `authorization`, `cookie`, `x-xsrf-token` and
-  `x-visitor-session`, the response header `set-cookie`, and `password`,
-  `password_hash`, `token`, `refreshToken`, `accessToken`, email addresses and
-  mail-server replies (#184). `createLogger` applies it and holds the full list;
-  never turn off.
+- Redact list. `createLogger` applies it and holds the full list. Never turn it
+  off. It covers:
+  - the request headers `authorization`, `cookie`, `x-xsrf-token` and
+    `x-visitor-session`, and the response header `set-cookie`
+  - `password`, `password_hash`, `token`, `refreshToken` and `accessToken`
+  - email addresses and mail-server replies (#184)
+  - the SQL text, the parameters and the driver error of a failed query (added
+    2026-12-26). The error type, message and stack are still logged.
+- Emailed links to reset a password or accept an invitation have their token in
+  the URL fragment, for example `/reset-password#<token>` (added 2026-12-26). A
+  browser does not send the fragment to a server. A page that uses the token
+  must read it once, remove it from the address bar, and send it in the request
+  body.
 
 ### Lighthouse CI
 

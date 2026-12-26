@@ -41,6 +41,12 @@ export function createLogger(
         'err.rejected',
         'err.rejectedErrors',
         'err.response',
+        // Where Sequelize puts the statement and its values, in two copies of
+        // the driver error too. `err.message` and the stack stay.
+        'err.sql',
+        'err.parameters',
+        'err.parent',
+        'err.original',
       ],
       remove: true,
     },

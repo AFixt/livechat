@@ -21,6 +21,10 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
   and `widget` images (CVE-2026-124747 in busybox).
 - **The request log leaves out two more headers**, `X-Visitor-Session` and
   `Set-Cookie`.
+- **The log leaves out the SQL text and parameters of a failed query.**
+  ([ADR-0005](docs/adr/0005-observability-stack.md))
+- **Password reset and invitation links have their token in the URL fragment**,
+  which browsers do not send to a server.
 - **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).
 - **`ws` 8.23.1 → 8.23.4** (GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w, denial
   of service). Socket.IO uses it for every WebSocket connection.

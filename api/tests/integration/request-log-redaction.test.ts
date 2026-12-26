@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
 import { createApp } from '../../src/app.js';
 import { createLogger } from '../../src/config/logger.js';
-import { Tenant } from '../../src/models/index.js';
+import { Tenant, User } from '../../src/models/index.js';
 import { createServices } from '../../src/services/index.js';
 
 import { integrationDbUp, probeHarness, waitUntil } from './setup.js';
@@ -11,6 +11,8 @@ import { integrationDbUp, probeHarness, waitUntil } from './setup.js';
 import type { Express } from 'express';
 
 type Harness = Awaited<ReturnType<typeof probeHarness>>;
+
+const ADMIN = { email: 'log-admin@example.com', password: 'Admin!Password1' };
 
 describe.skipIf(!integrationDbUp)('request log redaction', () => {
   let harness: Harness;
@@ -45,6 +47,26 @@ describe.skipIf(!integrationDbUp)('request log redaction', () => {
       expiresAt: null,
       settings: null,
       allowedOrigins: null,
+    });
+    await User.create({
+      email: ADMIN.email,
+      passwordHash: ADMIN.password,
+      firstName: 'Log',
+      lastName: 'Admin',
+      role: 'super_admin',
+      tenantId: null,
+      status: 'active',
+      emailVerified: true,
+      emailVerificationToken: null,
+      emailVerificationExpires: null,
+      passwordResetToken: null,
+      passwordResetExpires: null,
+      lockedUntil: null,
+      lastLoginAt: null,
+      phone: null,
+      timezone: null,
+      avatarUrl: null,
+      preferences: null,
     });
   }, 60_000);
 
@@ -112,5 +134,94 @@ describe.skipIf(!integrationDbUp)('request log redaction', () => {
     await waitForRequestLine('log-header');
 
     expectNotLogged(encodeURIComponent(value));
+  });
+
+  describe('a failed query', () => {
+    /** The form of every reset and invitation token. */
+    const TOKEN = /[0-9a-f]{64}/;
+    const token = 'ab'.repeat(32);
+
+    /**
+     * Send a request while the schema is changed so that its query fails, and
+     * assert that the error is logged without a token.
+     * @param change - Statement that makes the query fail.
+     * @param undo - Statement that restores the schema.
+     * @param send - Sends the request.
+     */
+    async function expectFailureWithoutToken(
+      change: string,
+      undo: string,
+      send: () => request.Test,
+    ): Promise<void> {
+      const { sequelize } = harness!;
+      lines.length = 0;
+      await sequelize.query(change);
+      try {
+        expect((await send()).status).toBe(500);
+      } finally {
+        await sequelize.query(undo);
+      }
+      const line = lines.find((l) => l.includes('unhandled error'));
+      expect(line).toBeDefined();
+      const { err } = JSON.parse(line!) as { err: Record<string, unknown> };
+      expect(err).toMatchObject({
+        type: 'DatabaseError',
+        message: expect.any(String),
+        stack: expect.any(String),
+      });
+      expect(lines.join('')).not.toMatch(TOKEN);
+    }
+
+    test.each([
+      [
+        'reset token',
+        'users',
+        'password_reset_token',
+        () =>
+          request(app)
+            .post('/api/v1/auth/reset-password')
+            .send({ token, password: 'BrandNew!Pass1' }),
+      ],
+      [
+        'invitation token',
+        'invitations',
+        'token',
+        () =>
+          request(app)
+            .post('/api/v1/auth/register')
+            .send({ ...ADMIN, token, firstName: 'A', lastName: 'B' }),
+      ],
+    ])('leaves the %s out of a failed lookup', async (_name, table, column, send) => {
+      if (harness === null) return;
+      await expectFailureWithoutToken(
+        `ALTER TABLE ${table} RENAME COLUMN ${column} TO renamed`,
+        `ALTER TABLE ${table} RENAME COLUMN renamed TO ${column}`,
+        send,
+      );
+    });
+
+    test('leaves a new reset token out of a failed write', async () => {
+      if (harness === null) return;
+      await expectFailureWithoutToken(
+        'ALTER TABLE users ADD CONSTRAINT refuse_token CHECK (password_reset_token IS NULL)',
+        'ALTER TABLE users DROP CHECK refuse_token',
+        () => request(app).post('/api/v1/auth/forgot-password').send({ email: ADMIN.email }),
+      );
+    });
+
+    test('leaves a new invitation token out of a failed write', async () => {
+      if (harness === null) return;
+      const login = await request(app).post('/api/v1/auth/login').send(ADMIN);
+      const accessToken = login.body.data.accessToken as string;
+      await expectFailureWithoutToken(
+        "ALTER TABLE invitations ADD CONSTRAINT refuse_token CHECK (token = '')",
+        'ALTER TABLE invitations DROP CHECK refuse_token',
+        () =>
+          request(app)
+            .post('/api/v1/invitations')
+            .set('Authorization', `Bearer ${accessToken}`)
+            .send({ email: 'invitee@example.com', role: 'admin' }),
+      );
+    });
   });
 });

@@ -41,6 +41,10 @@ describe('createLogger', () => {
         'err.rejected',
         'err.rejectedErrors',
         'err.response',
+        'err.sql',
+        'err.parameters',
+        'err.parent',
+        'err.original',
       ],
       remove: true,
     });
