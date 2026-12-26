@@ -18,6 +18,22 @@ function resolveTenantKey(req: Parameters<RequestHandler>[0]): string | undefine
 }
 
 /**
+ * Whether a request origin may act for a tenant. A request with no `Origin`
+ * passes, and so does a tenant with no allowed origins (ADR-0018).
+ * @param origin - The `Origin` header value, if any.
+ * @param allowedOrigins - The tenant's `allowed_origins`.
+ * @returns True when the origin is allowed.
+ */
+export function isOriginAllowed(
+  origin: string | undefined,
+  allowedOrigins: string[] | null | undefined,
+): boolean {
+  if (origin === undefined) return true;
+  const allowed = allowedOrigins ?? [];
+  return allowed.length === 0 || allowed.includes(origin);
+}
+
+/**
  * Enforce the tenant's `allowed_origins` list for a cross-origin request.
  * No-op when:
  *   - The tenant has no allowedOrigins set (or an empty array), treated as
@@ -48,12 +64,7 @@ export function originAllowed(): RequestHandler {
         next();
         return;
       }
-      const allowed = tenant.allowedOrigins ?? [];
-      if (allowed.length === 0) {
-        next();
-        return;
-      }
-      if (!allowed.includes(origin)) {
+      if (!isOriginAllowed(origin, tenant.allowedOrigins)) {
         next(ApiError.forbidden('Origin not allowed for this tenant'));
         return;
       }

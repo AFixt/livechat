@@ -40,7 +40,11 @@ is a poor default for a credentialed, cross-origin endpoint.
 3. **Defence in depth stays.** `originAllowed()` remains the per-request check
    that the origin belongs to _this_ tenant. The CORS layer answers "is this a
    known widget origin at all"; `originAllowed()` answers "does it match the
-   tenant being addressed". Both must pass.
+   tenant being addressed". Both must pass. A visitor session that a request
+   presents must match too: the origin must be allowed by the tenant that the
+   session belongs to, on the `/visitor` routes and in the `/visitor` socket
+   handshake (added 2026-12-26). `POST /visitor/session` names its own tenant,
+   so it starts a new session when the presented one belongs to another tenant.
 
 ## Consequences
 

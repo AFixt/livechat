@@ -34,6 +34,9 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 - **The `/privacy` POST routes require the visitor CSRF token** when the request
   carries a visitor session. `GET /privacy/consent` now returns it as
   `csrfToken`. ([#77])
+- **A visitor session is accepted only from its own tenant's allowed origins**,
+  on the `/visitor` routes and the visitor socket.
+  ([ADR-0018](docs/adr/0018-widget-cors-default-deny.md))
 
 ## [0.5.0] - 2026-12-23
 
