@@ -32,6 +32,8 @@ contributors can tell at a glance what "green" means.
   - email addresses and mail-server replies (#184)
   - the SQL text, the parameters and the driver error of a failed query (added
     2026-12-26). The error type, message and stack are still logged.
+  - the record and the values of a model error (added 2026-12-26). The type and
+    message of each one are still logged.
 - Emailed links to reset a password or accept an invitation have their token in
   the URL fragment, for example `/reset-password#<token>` (added 2026-12-26). A
   browser does not send the fragment to a server. A page that uses the token

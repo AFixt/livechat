@@ -47,6 +47,13 @@ export function createLogger(
         'err.parameters',
         'err.parent',
         'err.original',
+        // Where a model error puts the record and the refused values. The
+        // serializer repeats `err.errors` as `err.aggregateErrors`, which keeps
+        // the type and message of each one.
+        'err.errors',
+        'err.aggregateErrors[*].instance',
+        'err.aggregateErrors[*].value',
+        'err.fields',
       ],
       remove: true,
     },

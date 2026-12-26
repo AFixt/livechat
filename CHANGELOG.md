@@ -21,7 +21,8 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
   and `widget` images (CVE-2026-124747 in busybox).
 - **The request log leaves out two more headers**, `X-Visitor-Session` and
   `Set-Cookie`.
-- **The log leaves out the SQL text and parameters of a failed query.**
+- **The log leaves out the SQL text and parameters of a failed query**, and the
+  record and values of a model error.
   ([ADR-0005](docs/adr/0005-observability-stack.md))
 - **Password reset and invitation links have their token in the URL fragment**,
   which browsers do not send to a server.

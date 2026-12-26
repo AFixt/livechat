@@ -45,6 +45,10 @@ describe('createLogger', () => {
         'err.parameters',
         'err.parent',
         'err.original',
+        'err.errors',
+        'err.aggregateErrors[*].instance',
+        'err.aggregateErrors[*].value',
+        'err.fields',
       ],
       remove: true,
     });
