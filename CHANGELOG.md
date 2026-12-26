@@ -25,6 +25,8 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 - **API responses are sent with `Cache-Control: no-store`.** ([#225])
 - **The console drops the previous user's in-memory data** and disconnects the
   staff socket on logout, forced sign-out and account switch. ([#225])
+- **`POST /visitor/session/forget` requires the visitor CSRF token** when the
+  request carries a visitor session, like the other `/visitor` writes. ([#77])
 
 ## [0.5.0] - 2026-12-23
 

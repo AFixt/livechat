@@ -12,19 +12,29 @@ const HOUR_MS = 60 * 60 * 1000;
  * Bootstrap a visitor session over HTTP.
  * @param baseUrl - Live harness base URL.
  * @param tenantKey - Tenant slug.
- * @returns The visitor cookie value and session id.
+ * @returns The visitor cookie value, session id and CSRF token.
  */
 async function bootstrap(
   baseUrl: string,
   tenantKey: string,
-): Promise<{ cookie: string; sessionId: string }> {
-  const res = await request(baseUrl).post('/api/v1/visitor/session').send({ tenantKey });
+): Promise<{ cookie: string; sessionId: string; csrfToken: string }> {
+  // x-geo-country: US (trusted edge header) -> opt-out jurisdiction, so the
+  // consent gate creates a tracked row. Without a row these tests prove nothing.
+  const res = await request(baseUrl)
+    .post('/api/v1/visitor/session')
+    .set('x-geo-country', 'US')
+    .send({ tenantKey });
   expect(res.status).toBe(201);
+  expect(res.body.data.sessionId).toEqual(expect.any(String));
   const setCookie = res.headers['set-cookie'] as unknown as string[] | string | undefined;
   const cookies = Array.isArray(setCookie) ? setCookie : setCookie === undefined ? [] : [setCookie];
   const raw = cookies.find((c) => c.startsWith('livechat_visitor='));
   const cookie = raw?.split(';')[0]?.replace('livechat_visitor=', '') ?? '';
-  return { cookie, sessionId: res.body.data.sessionId as string };
+  return {
+    cookie,
+    sessionId: res.body.data.sessionId as string,
+    csrfToken: res.body.data.csrfToken as string,
+  };
 }
 
 /**
@@ -120,15 +130,28 @@ describe.skipIf(!integrationDbUp)('visitor session expiry + revocation (#79)', (
     if (harness === null) return;
     const { baseUrl } = harness;
     const { cookie, sessionId } = await bootstrap(baseUrl, 'expiry-t');
-    // Session has gone idle-expired before the visitor asks to be forgotten.
+    // Session has passed the absolute window before the visitor asks to be
+    // forgotten. (Idle expiry would be reset by the bootstrap call below.)
     await VisitorSession.update(
-      { lastSeenAt: new Date(Date.now() - 73 * HOUR_MS) },
+      { firstSeenAt: new Date(Date.now() - 721 * HOUR_MS) },
       { where: { id: sessionId } },
     );
+    // A returning visitor gets the token for the session they already have.
+    const returning = await request(baseUrl)
+      .post('/api/v1/visitor/session')
+      .set('cookie', `livechat_visitor=${cookie}`)
+      .set('x-geo-country', 'US')
+      .send({ tenantKey: 'expiry-t' });
+    expect(returning.status).toBe(201);
+    const expired = await request(baseUrl)
+      .get('/api/v1/visitor/chats/current')
+      .set('cookie', `livechat_visitor=${cookie}`);
+    expect(expired.status).toBe(401);
 
     const forget = await request(baseUrl)
       .post('/api/v1/visitor/session/forget')
-      .set('cookie', `livechat_visitor=${cookie}`);
+      .set('cookie', `livechat_visitor=${cookie}`)
+      .set('X-XSRF-TOKEN', returning.body.data.csrfToken as string);
     expect(forget.status).toBe(200);
 
     // Geo-privacy deletion must happen even though the session was expired.
@@ -139,11 +162,12 @@ describe.skipIf(!integrationDbUp)('visitor session expiry + revocation (#79)', (
   test('"forget me" revokes the session: the row is gone and the cookie 401s', async () => {
     if (harness === null) return;
     const { baseUrl } = harness;
-    const { cookie, sessionId } = await bootstrap(baseUrl, 'expiry-t');
+    const { cookie, sessionId, csrfToken } = await bootstrap(baseUrl, 'expiry-t');
 
     const forget = await request(baseUrl)
       .post('/api/v1/visitor/session/forget')
-      .set('cookie', `livechat_visitor=${cookie}`);
+      .set('cookie', `livechat_visitor=${cookie}`)
+      .set('X-XSRF-TOKEN', csrfToken);
     expect(forget.status).toBe(200);
 
     const gone = await VisitorSession.findByPk(sessionId, { paranoid: false });

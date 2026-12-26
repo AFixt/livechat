@@ -111,8 +111,10 @@ openApiRegistry.registerPath({
   description:
     'Hard-deletes the session row — serving geo-privacy deletion as well as ' +
     'logout — and clears the cookie. Idempotent: an already-forgotten or ' +
-    'expired cookie still reports success (#79).',
+    'expired session still reports success (#79). CSRF-protected like every other ' +
+    'cookie-authenticated `/visitor` write (#77); a request with no session needs ' +
+    'no token.',
   tags: ['visitor'],
   security: visitorSecurity(),
-  responses: { 200: json('Forgotten.', ackEnvelope()) },
+  responses: { 200: json('Forgotten.', ackEnvelope()), ...errors(403) },
 });
