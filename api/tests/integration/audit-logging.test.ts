@@ -12,6 +12,9 @@ type Harness = Awaited<ReturnType<typeof probeHarness>>;
 let harness: Harness;
 
 const UA = 'audit-test-agent/1.0';
+/** Sent as `X-Forwarded-For`: the app trusts one proxy, so it is the client address. */
+const IPV4 = '203.0.113.42';
+const IPV4_SHORT = '203.0.113.0';
 
 /**
  * Create a tenant with the fields the model requires.
@@ -257,5 +260,65 @@ describe.skipIf(!integrationDbUp)('audit logging (integration)', () => {
     expect(row?.userId).toBe(user.id);
     expect(row?.tenantId).toBe(own.id);
     expect(row?.metadata).toMatchObject({ method: 'GET' });
+  });
+
+  test.each([
+    ['IPv4', IPV4, IPV4_SHORT],
+    ['IPv6', '2001:db8:85a3:1:2:3:4:5', '2001:db8:85a3::'],
+  ])('shortens the %s address of a refused visitor request', async (family, ip, short) => {
+    if (harness === null) return;
+    const path = '/api/v1/visitor/chats/current';
+    const agent = `${UA} ${family}`;
+    const res = await request(harness.app)
+      .get(path)
+      .set('x-forwarded-for', ip)
+      .set('user-agent', agent);
+    expect(res.status).toBe(401);
+
+    const row = await waitForAudit('auth.denied', (r) => r.userAgent === agent);
+    expect(row?.userId).toBeNull();
+    expect(row?.ipAddress).toBe(short);
+  });
+
+  test('shortens the address of a failed sign-in, in both of its records', async () => {
+    if (harness === null) return;
+    const { user } = await seedUser('staff', null);
+    const agent = `${UA} failed-login`;
+    const res = await request(harness.app)
+      .post('/api/v1/auth/login')
+      .set('x-forwarded-for', IPV4)
+      .set('user-agent', agent)
+      .send({ email: user.email, password: 'WrongPassword1!' });
+    expect(res.status).toBe(401);
+
+    for (const action of ['auth.login_failed', 'auth.denied']) {
+      const row = await waitForAudit(action, (r) => r.userAgent === agent);
+      expect(row?.userId).toBeNull();
+      expect(row?.ipAddress).toBe(IPV4_SHORT);
+    }
+  });
+
+  test('keeps the full address of a signed-in user, also when refused', async () => {
+    if (harness === null) return;
+    const { app } = harness;
+    const own = await seedTenant(`ip-own-${Math.random().toString(36).slice(2, 8)}`);
+    const other = await seedTenant(`ip-other-${Math.random().toString(36).slice(2, 8)}`);
+    const { user, password } = await seedUser('admin', own.id);
+
+    const login = await request(app)
+      .post('/api/v1/auth/login')
+      .set('x-forwarded-for', IPV4)
+      .send({ email: user.email, password });
+    expect(login.status).toBe(200);
+    const refused = await request(app)
+      .get(`/api/v1/tenants/${other.id}`)
+      .set('x-forwarded-for', IPV4)
+      .set('authorization', `Bearer ${login.body.data.accessToken as string}`);
+    expect(refused.status).toBe(403);
+
+    for (const action of ['auth.login', 'access.denied']) {
+      const row = await waitForAudit(action, (r) => r.userId === user.id);
+      expect(row?.ipAddress).toBe(IPV4);
+    }
   });
 });
