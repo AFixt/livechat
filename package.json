@@ -6,7 +6,7 @@
   "type": "module",
   "description": "Root tooling for the AFixt livechat monorepo (api, ui, widget, shared, usecases).",
   "engines": {
-    "node": ">=22 <23"
+    "node": ">=22.22.2 <23"
   },
   "workspaces": [
     "shared",

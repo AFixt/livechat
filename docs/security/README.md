@@ -11,6 +11,11 @@ in [ADR-0011](../adr/0011-security-baseline-governance.md).
 Everything below runs from the repo root. The gating scanners are wired into
 `npm run security` (which `npm run check:all` runs on pre-push and in CI).
 
+Before `check:all`, the pre-push hook runs the shared AFixt secret scan from
+`~/.fleet-security`. It reads only what the push publishes and blocks on any
+match, verified or not. To clear a false positive, put `trufflehog:ignore` on
+the same line. See [ADR-0023](../adr/0023-fleet-secret-scan-on-pre-push.md).
+
 | Tool              | npm script            | Config / source                  | What it checks                                               |
 | ----------------- | --------------------- | -------------------------------- | ------------------------------------------------------------ |
 | npm audit         | `security:audit`      | `scripts/npm-audit.sh`           | Known-vulnerable production dependencies (high/critical).    |
