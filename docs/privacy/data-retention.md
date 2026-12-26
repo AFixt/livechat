@@ -22,7 +22,7 @@ Personal network/location data is reduced **before it is persisted** by
   sessions and to audit records that have no signed-in user, such as a refused
   request or a failed sign-in. Audit records and login sessions of signed-in
   staff keep the full address, so that a misused staff account can be
-  investigated.
+  investigated. The rule for audit records applies to new records only.
 - **Country-level geo only** — city and region are dropped; precise coordinates
   and postal codes are never captured. The planned geo-IP lookup must feed its
   result through `coarsenGeo` so only a country is stored.
@@ -70,6 +70,6 @@ from a GitHub Actions `schedule:` trigger.
 
 To erase a specific visitor ahead of the window, delete their `visitor_sessions`
 row directly (cascades to their chats), or run the job with a short
-`VISITOR_DATA_RETENTION_DAYS`. Because IPs are truncated and geo is
-country-level, stored data cannot single out an individual device or precise
+`VISITOR_DATA_RETENTION_DAYS`. Because its IP is truncated and its geo is
+country-level, a session row cannot single out an individual device or precise
 location on its own.
