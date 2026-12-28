@@ -1,3 +1,4 @@
+import { sessionTenantId } from '../middlewares/session-origin.js';
 import {
   VISITOR_COOKIE_NAME,
   readVisitorSessionValue,
@@ -5,12 +6,16 @@ import {
 } from '../middlewares/visitor-request.js';
 
 import type { Env } from '../config/env.js';
-import type { VisitorSessionService } from '../services/index.js';
+import type { ConsentService, VisitorSessionService } from '../services/index.js';
 import type { Request, Response } from 'express';
 
 interface SubjectDeps {
   env: Env;
   visitorSession: VisitorSessionService;
+}
+
+interface TenantSubjectDeps extends SubjectDeps {
+  consent: ConsentService;
 }
 
 /**
@@ -62,7 +67,7 @@ export function resolveSubject(deps: SubjectDeps, req: Request, res: Response): 
  * @param res - Response (to set the new cookie).
  * @returns The subject key and the raw cookie value backing it.
  */
-export function mintSubject(deps: SubjectDeps, res: Response): ResolvedSubject {
+function mintSubject(deps: SubjectDeps, res: Response): ResolvedSubject {
   const { cookieValue, subjectKey } = deps.visitorSession.mintHandle();
   res.cookie(
     VISITOR_COOKIE_NAME,
@@ -70,4 +75,46 @@ export function mintSubject(deps: SubjectDeps, res: Response): ResolvedSubject {
     visitorCookieOptions(deps.env.NODE_ENV === 'production'),
   );
   return { subjectKey, cookieValue };
+}
+
+/**
+ * Whether the request presents a session that belongs to a tenant other than
+ * the one it acts on. A session with nothing stored belongs to no tenant yet.
+ * @param deps - Visitor-session and consent services.
+ * @param req - The request.
+ * @param subjectKey - The subject key of the presented session.
+ * @param tenantId - The tenant that the request acts on.
+ * @returns True when the session belongs to another tenant.
+ */
+export async function isOtherTenantsSession(
+  deps: TenantSubjectDeps,
+  req: Request,
+  subjectKey: string,
+  tenantId: string,
+): Promise<boolean> {
+  // A subject that was just minted has nothing stored, so this saves two lookups.
+  if (readVisitorSessionValue(req) === undefined) return false;
+  const ownerId = await sessionTenantId(deps, subjectKey);
+  return ownerId !== null && ownerId !== tenantId;
+}
+
+/**
+ * Resolve the subject for a route that starts sessions. A session of another
+ * tenant is treated as absent, so a fresh subject is minted.
+ * @param deps - Env, visitor-session and consent services.
+ * @param req - Request (for the incoming session).
+ * @param res - Response (to set a new cookie when minted).
+ * @param tenantId - The tenant that the request acts on.
+ * @returns The subject key and the raw cookie value backing it.
+ */
+export async function resolveTenantSubject(
+  deps: TenantSubjectDeps,
+  req: Request,
+  res: Response,
+  tenantId: string,
+): Promise<ResolvedSubject> {
+  const subject = resolveSubject(deps, req, res);
+  return (await isOtherTenantsSession(deps, req, subject.subjectKey, tenantId))
+    ? mintSubject(deps, res)
+    : subject;
 }
