@@ -22,7 +22,7 @@
  */
 /* eslint-disable n/no-sync, security/detect-non-literal-fs-filename */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -53,23 +53,37 @@ function trufflehogAvailable(): boolean {
   return probe.status === 0 || probe.status === 1; // some versions exit 1 on --version
 }
 
-/** A random, high-entropy AWS access-key id — matches the AKIA shape, not real. */
-function fakeAwsAccessKeyId(): string {
-  // Built from char codes (A–Z) rather than a literal so the entropy scanner
-  // doesn't flag the alphabet itself as a secret.
-  const alphabet = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i)).join('');
-  const raw = randomBytes(16);
-  let body = '';
-  for (const byte of raw) body += alphabet.charAt(byte % alphabet.length);
-  return `AKIA${body}`;
+// Built from char codes rather than literals so the entropy scanner doesn't
+// flag the alphabets themselves as secrets.
+const UPPER = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i)).join('');
+const DIGITS = Array.from({ length: 10 }, (_, i) => String(i)).join('');
+
+/** `count` random characters from `from`, none of them taken twice. */
+function draw(from: string, count: number): string[] {
+  const pool = Array.from(from);
+  return Array.from({ length: count }, () => pool.splice(randomInt(pool.length), 1).join(''));
 }
 
-/** A random, high-entropy 40-char AWS-secret-shaped string — not a real secret. */
+/*
+ * trufflehog silently drops an AWS pair whose key id contains a common word
+ * (`TEST`, `CRON`, ...) or whose id or secret has too little entropy. Never
+ * repeating a character keeps the entropy up.
+ */
+
+/**
+ * A random AWS access-key id — matches the AKIA shape, not real. Digits and
+ * letters alternate, so no two letters touch to spell a word.
+ */
+function fakeAwsAccessKeyId(): string {
+  const digits = draw(DIGITS, 8);
+  return `AKIA${draw(UPPER, 8)
+    .map((letter, i) => `${digits.at(i) ?? ''}${letter}`)
+    .join('')}`;
+}
+
+/** A random 40-char AWS-secret-shaped string — not a real secret. */
 function fakeAwsSecret(): string {
-  return randomBytes(30)
-    .toString('base64')
-    .replace(/[^A-Za-z0-9]/g, 'A')
-    .slice(0, 40);
+  return draw(`${UPPER}${UPPER.toLowerCase()}${DIGITS}`, 40).join('');
 }
 
 const scratchDirs: string[] = [];
@@ -164,6 +178,15 @@ const skip = !trufflehogAvailable();
 if (skip) {
   console.warn('skip: trufflehog not installed — suspected-tier fixture test not run.');
 }
+
+describe('fake AWS credential pair', () => {
+  it('has a shape that trufflehog does not filter out', () => {
+    const key = fakeAwsAccessKeyId();
+    expect(key).toMatch(/^AKIA(?:\d[A-Z]){8}$/);
+    expect(new Set(key.slice(4)).size).toBe(16);
+    expect(new Set(fakeAwsSecret()).size).toBe(40);
+  });
+});
 
 describe.skipIf(skip)('secret-scan.sh suspected tier', () => {
   it('surfaces an unverified fake secret and still exits 0 (warn, not fail)', () => {

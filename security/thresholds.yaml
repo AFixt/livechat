@@ -50,6 +50,7 @@ gates:
     npm: security:secrets # verified tier — the blocking gate
     blocks_at: verified # only VERIFIED (confirmed-live) secrets fail
     warns_at: [unverified, unknown] # surfaced by the suspected tier below
+    # Pre-push also runs the fleet scan, which is stricter: see `fleet` below.
     # Two tiers wired by scripts/secret-scan.sh (ADR 0012-secret-scanning-tiers,
     # #82). The verified tier is unchanged and blocking; the suspected tier is a
     # non-blocking warn surface for detector hits verification can't confirm.
@@ -62,12 +63,17 @@ gates:
         npm: security:secrets:suspected
         results: unverified,unknown # `--results=unverified,unknown`, no --fail
         behaviour: warn # always exits 0; PR-time secret-scan.yml (continue-on-error)
+      fleet:
+        script: ~/.fleet-security/bin/pre-push-secrets # run first by .husky/pre-push
+        results: verified,unverified,unknown # only in what the push publishes (ADR-0023)
+        behaviour: blocking # skipped with a warning if fleet-security is not installed
     allowlist: >-
       .trufflehog-exclude.txt (native path allow-list) + .secrets.baseline
       (detect-secrets line-level baseline, security:secrets:baseline). Catalogued
       in security/exceptions.yaml. The verified/blocking tier is never suppressed
-      by the baseline — only the suspected/warn tier is filtered.
-    gated: true # verified tier only; suspected runs in secret-scan.yml, non-blocking
+      by the baseline — only the suspected/warn tier is filtered. Neither file
+      applies to the fleet scan: only an inline `trufflehog:ignore` clears a match.
+    gated: true # verified and fleet tiers; suspected runs in secret-scan.yml, non-blocking
 
   tls:
     script: scripts/check-tls.sh

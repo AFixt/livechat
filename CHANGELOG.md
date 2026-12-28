@@ -11,6 +11,9 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 ### Changed
 
+- **`engines.node` is `>=22.22.2 <23`** (was `>=22 <23`). `ini` 7.0.0 in the
+  lockfile needs `^22.22.2`, and `engine-strict=true` makes `npm ci` fail on an
+  older Node 22.
 - **Audit records with no signed-in user store a shortened IP address**, in the
   same form as visitor sessions. Records of a signed-in user keep the full
   address. ([ADR-0020](docs/adr/0020-geo-retention-minimization.md))
@@ -20,6 +23,11 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 ### Security
 
+- **The pre-push hook runs the fleet secret scan first.** It scans only the
+  commits being pushed, before `check:all` starts, and also covers tag-only
+  pushes, which skip `check:all`. It blocks on unverified matches too; mark a
+  false positive with `trufflehog:ignore` on the same line.
+  ([ADR-0023](docs/adr/0023-fleet-secret-scan-on-pre-push.md))
 - **The API image upgrades its Alpine packages when it is built**, like the `ui`
   and `widget` images (CVE-2026-124747 in busybox).
 - **The `ui` and `widget` images use `nginx:1.30-alpine`** (Alpine 3.24, a
