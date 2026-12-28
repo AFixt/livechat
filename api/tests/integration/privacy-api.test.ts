@@ -404,7 +404,7 @@ describe.skipIf(!integrationDbUp)('privacy API (integration)', () => {
     expect(await VisitorSession.count({ where: { tenantId: a.id } })).toBe(1);
 
     await forgetBySubjectKey(row!.sessionCookieHash, a.id);
-    expect(await VisitorSession.count({ where: { tenantId: a.id } })).toBe(0);
+    expect(await VisitorSession.count({ where: { tenantId: a.id }, paranoid: false })).toBe(0);
   });
 
   test('the latest record decides the tenant of a visitor who is not tracked', async () => {
