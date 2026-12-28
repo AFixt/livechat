@@ -60,10 +60,11 @@ packages: the use case validator and spec generator, `@afixt/usecase-runner`, is
 a development dependency that is not published publicly. Without that access the
 install fails with an `E404`.
 
-While CI's token cannot read that package, these checks fail and do not test
-what they are named for: `check`, `e2e`, `lhci`, `usecases-specs-in-sync`,
-`zap-pr`, and Trivy (built-image vulnerabilities), which scans the `api` image
-but cannot build the `ui` and `widget` images.
+While CI's organization-level token cannot read that package (this repo has no
+repo-level `NPM_TOKEN`), these checks fail and do not test what they are named
+for: `check`, `e2e`, `lhci`, `usecases-specs-in-sync`, `zap-pr`, and Trivy
+(built-image vulnerabilities), which scans the `api` image but cannot build the
+`ui` and `widget` images.
 
 In CI, npm authenticates via an **organization-level** GitHub Actions secret
 named `NPM_TOKEN` — `actions/setup-node` writes a runner-local `.npmrc` from it,
