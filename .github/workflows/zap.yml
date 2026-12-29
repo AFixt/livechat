@@ -58,7 +58,7 @@ jobs:
           docker run -d --name zap-ui-target -p 8080:80 \
             -v "$PWD/ui/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
             -v "$PWD/ui/dist:/usr/share/nginx/html:ro" \
-            nginx:1.27-alpine
+            nginx:1.30-alpine
           for _ in $(seq 1 30); do
             if curl -sf http://localhost:8080/ >/dev/null; then exit 0; fi
             sleep 1

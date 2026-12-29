@@ -28,9 +28,14 @@ product purpose (abuse handling, geo routing, presence):
 
 - **IP address** is truncated — the last octet of an IPv4 address and the last
   80 bits of an IPv6 address (retaining the `/48` network prefix) are zeroed.
-  The full address is never written to the database. Implemented in
-  `api/src/utils/pii-minimize.ts` (`truncateIp`) and applied in
+  The full address of a visitor session is never written to the database.
+  Implemented in `api/src/utils/pii-minimize.ts` (`truncateIp`) and applied in
   `visitor-session-service`.
+- **Audit records** follow the same rule when they have no signed-in user, for
+  example a refused visitor request or a failed sign-in (added 2026-12-26,
+  applied in `recordAudit`). A record of a signed-in user keeps the full
+  address, and so does the login session of a staff user, so that a misused
+  staff account can be investigated. The rule applies to new records only.
 - **Geolocation is country-level only.** City and region are dropped
   (`coarsenGeo`). The `city` column is retained in the schema for now but is
   always written `null`; the planned geo-IP lookup MUST feed its output through
@@ -85,12 +90,15 @@ the basis of legitimate interest in operating and securing the chat service
 (routing, abuse mitigation, presence). The 90-day default is a defensible
 operational window for support context; controllers can shorten it per tenant
 policy via the env var. Minimizing at capture means even a full database
-compromise never exposes a precise visitor location or a whole IP.
+compromise never exposes a precise visitor location or, for data written under
+these rules, a visitor's whole IP.
 
 ## Consequences
 
-- Precise visitor location and full IPs never exist at rest — smaller breach
-  blast radius and a straightforward data-subject/DPA story.
+- Precise visitor location and full visitor IPs are not written to the database
+  — smaller breach blast radius and a straightforward data-subject/DPA story.
+  Full IPs of signed-in staff are stored, in audit records and login sessions.
+- A failed sign-in can be traced to a network, not to an exact address.
 - Analytics that would need city-level geo or full IPs are foreclosed by design;
   reintroducing them requires revisiting this ADR and the lawful basis.
 - The `anonymize` default keeps chat history readable for support/audit after a

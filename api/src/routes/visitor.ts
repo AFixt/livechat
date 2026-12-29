@@ -11,6 +11,7 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 
 import { computeCsrfToken, csrfProtection } from '../middlewares/csrf.js';
+import { sessionOriginAllowed } from '../middlewares/session-origin.js';
 import { parsedBody, validate } from '../middlewares/validate.js';
 import {
   VISITOR_COOKIE_NAME,
@@ -23,7 +24,7 @@ import { verifyIdentityToken } from '../services/visitor-session-service.js';
 import { ApiError } from '../utils/api-error.js';
 import { asyncHandler } from '../utils/async-handler.js';
 
-import { detectGpc, resolveSubject } from './consent-request.js';
+import { detectGpc, resolveTenantSubject } from './consent-request.js';
 import { resolveGeo } from './geo-resolve.js';
 
 import type { Env } from '../config/env.js';
@@ -164,7 +165,7 @@ async function runSessionInit(
   const { country, region } = resolveGeo(deps.env, req);
   const ip = req.ip ?? null;
   const userAgent = req.header('user-agent') ?? null;
-  const { subjectKey, cookieValue } = resolveSubject(deps, req, res);
+  const { subjectKey, cookieValue } = await resolveTenantSubject(deps, req, res, tenant.id);
 
   const decision = await deps.consent.resolveState({ subjectKey, country, region, gpc });
   const session = await ensureSessionForInit(deps, tenant.id, {
@@ -251,6 +252,10 @@ export function buildVisitorRouter(deps: VisitorRouterDeps): Router {
     }),
   );
 
+  // Every route below acts on the presented session. `/session` above is not
+  // covered: it names its tenant, and replaces another tenant's session.
+  router.use(sessionOriginAllowed(deps));
+
   router.post(
     '/heartbeat',
     csrfProtection({ COOKIE_SECRET: deps.env.COOKIE_SECRET }),
@@ -316,22 +321,20 @@ export function buildVisitorRouter(deps: VisitorRouterDeps): Router {
 
   // "Forget me" — the visitor revokes their own session (#79). Hard-deletes the
   // row (also serving geo-privacy deletion) and clears the cookie. Idempotent:
-  // an already-forgotten/expired cookie simply reports success.
+  // an already-forgotten or expired session still reports success, given the
+  // matching CSRF token. A request with no session at all needs no token.
   router.post(
     '/session/forget',
+    csrfProtection({ COOKIE_SECRET: deps.env.COOKIE_SECRET }),
     asyncHandler(async (req, res) => {
       // Header-first, like every other visitor route: a visitor whose browser
       // blocks the third-party cookie must still be able to forget their
       // session (#75, #79).
       const cookie = readVisitorSessionValue(req);
       if (cookie !== undefined) {
-        try {
-          // Deletes regardless of expiry, so a stale session's PII is still
-          // purged (geo-privacy deletion), not just its cookie cleared.
-          await deps.visitorSession.forgetByCookie(cookie);
-        } catch {
-          // Invalid/forged cookie — nothing to forget.
-        }
+        // Deletes regardless of expiry, so a stale session's PII is still
+        // purged (geo-privacy deletion), not just its cookie cleared.
+        await deps.visitorSession.forgetByCookie(cookie);
       }
       // Clearing only works when the attributes match the ones the cookie was
       // set with — a `SameSite=None; Secure; Partitioned` cookie is not cleared

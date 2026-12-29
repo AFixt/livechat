@@ -42,9 +42,9 @@ export function App(): React.JSX.Element {
             <LiveRegion />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/accept-invitation/:token" element={<AcceptInvitationPage />} />
+              <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-              <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
               <Route
                 element={

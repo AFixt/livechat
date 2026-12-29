@@ -47,14 +47,14 @@ export async function waitForEmail(recipient: string, timeoutMs = 10_000): Promi
 
 /**
  * Pull the invitation token out of an email body containing an
- * `/accept-invitation/:token` link (see api email-service).
+ * `/accept-invitation#<token>` link (see api email-service).
  * @param body - The decoded email body.
  * @returns The invitation token.
  */
 export function extractInvitationToken(body: string): string {
-  const match = /\/accept-invitation\/([A-Za-z0-9._-]+)/.exec(body);
+  const match = /\/accept-invitation#([A-Za-z0-9._-]+)/.exec(body);
   if (match?.[1] === undefined) {
-    throw new Error(`No /accept-invitation/:token link found in email body:\n${body}`);
+    throw new Error(`No /accept-invitation#<token> link found in email body:\n${body}`);
   }
   return match[1];
 }

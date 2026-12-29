@@ -7,7 +7,7 @@
 
 failure-threshold: warning
 
-# Base images are already tagged (node:22-alpine, nginx:1.27-alpine), so DL3006
+# Base images are already tagged (node:22-alpine, nginx:1.30-alpine), so DL3006
 # ("always tag the version") and DL3007 ("do not use latest") are satisfied and
 # are NOT ignored — a future untagged FROM will still turn this red.
 
@@ -28,13 +28,3 @@ ignored:
   # AVD-DS-0002 in .trivyignore so all three tools agree.
   # Catalogued as `hadolint-nginx-root`; revisit: 2027-02-16.
   - DL3002
-
-  # DL3018 — "Pin versions in apk add."
-  # ui/Dockerfile runs `apk add --no-cache brotli`. Alpine package versions are
-  # tied to the base image's repo snapshot (nginx:1.27-alpine), not published as
-  # independently stable pins, so a hard version pin breaks on the next base
-  # bump for no security benefit — the pin would float or 404 rather than lock.
-  # --no-cache already prevents a stale package index. Revisit if we move to a
-  # pinned Alpine repository mirror.
-  # Catalogued as `hadolint-apk-nopin`; revisit: 2027-02-16.
-  - DL3018

@@ -1,15 +1,10 @@
 import Typography from '@mui/material/Typography';
-import { useParams } from 'react-router-dom';
 
 /**
- * Reset-password page (stub).
+ * Reset-password page (stub). The emailed link has its token in the URL
+ * fragment; see ADR-0005 before reading it here.
  * @returns The page element.
  */
 export function ResetPasswordPage(): React.JSX.Element {
-  const { token } = useParams<{ token: string }>();
-  return (
-    <Typography component="p">
-      Reset password — token: <code>{token ?? '(missing)'}</code>. Form not yet implemented.
-    </Typography>
-  );
+  return <Typography component="p">Reset password. This form is not available yet.</Typography>;
 }

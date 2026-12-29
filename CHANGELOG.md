@@ -11,17 +11,55 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 ### Changed
 
+- **`engines.node` is `>=22.22.2 <23`** (was `>=22 <23`). `ini` 7.0.0 in the
+  lockfile needs `^22.22.2`, and `engine-strict=true` makes `npm ci` fail on an
+  older Node 22.
+- **Audit records with no signed-in user store a shortened IP address**, in the
+  same form as visitor sessions. Records of a signed-in user keep the full
+  address. ([ADR-0020](docs/adr/0020-geo-retention-minimization.md))
 - **The duplication check names the files it does not read.** jscpd drops a file
   over `maxLines` or `maxSize` without saying so; `npm run dupes` now lists
   those files first. Limits and exit codes are unchanged. (AFPP-319)
 
 ### Security
 
+- **The pre-push hook runs the fleet secret scan first.** It scans only the
+  commits being pushed, before `check:all` starts, and also covers tag-only
+  pushes, which skip `check:all`. It blocks on unverified matches too; mark a
+  false positive with `trufflehog:ignore` on the same line.
+  ([ADR-0023](docs/adr/0023-fleet-secret-scan-on-pre-push.md))
+- **The API image upgrades its Alpine packages when it is built**, like the `ui`
+  and `widget` images (CVE-2026-124747 in busybox).
+- **The `ui` and `widget` images use `nginx:1.30-alpine`** (Alpine 3.24, a
+  supported release). The unused `brotli` package is removed from the `ui`
+  image.
+- **The request log leaves out two more headers**, `X-Visitor-Session` and
+  `Set-Cookie`.
+- **The log leaves out the SQL text and parameters of a failed query**, and the
+  record and values of a model error.
+  ([ADR-0005](docs/adr/0005-observability-stack.md))
+- **Password reset and invitation links have their token in the URL fragment**,
+  which browsers do not send to a server.
 - **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).
 - **`ws` 8.23.1 → 8.23.4** (GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w, denial
   of service). Socket.IO uses it for every WebSocket connection.
 - **`vite` 7.3.7 → 7.3.8** (GHSA-p4f5-76q4-ffq7, code execution through a
   development server that is reachable from the network). Development only.
+- **API responses are sent with `Cache-Control: no-store`.** ([#225])
+- **The console drops the previous user's in-memory data** and disconnects the
+  staff socket on logout, forced sign-out and account switch. ([#225])
+- **`POST /visitor/session/forget` requires the visitor CSRF token** when the
+  request carries a visitor session, like the other `/visitor` writes. ([#77])
+- **The `/privacy` POST routes require the visitor CSRF token** when the request
+  carries a visitor session. `GET /privacy/consent` now returns it as
+  `csrfToken`. ([#77])
+- **A visitor session is accepted only from its own tenant's allowed origins**,
+  on the `/visitor` routes and the visitor socket.
+  ([ADR-0018](docs/adr/0018-widget-cors-default-deny.md))
+- **A consent choice on `/privacy` is accepted only with a session of the tenant
+  that it names.** `GET /privacy/consent` starts a new session when the presented
+  one belongs to another tenant.
+  ([ADR-0019](docs/adr/0019-consent-model-and-jurisdiction-policy.md))
 
 ## [0.5.0] - 2026-12-23
 
@@ -1278,4 +1316,5 @@ had never carried any of it. The product is pre-1.0 and not yet deployed.
 [#212]: https://github.com/AFixt/livechat/issues/212
 [#222]: https://github.com/AFixt/livechat/pull/222
 [#223]: https://github.com/AFixt/livechat/pull/223
+[#225]: https://github.com/AFixt/livechat/issues/225
 [#226]: https://github.com/AFixt/livechat/pull/226

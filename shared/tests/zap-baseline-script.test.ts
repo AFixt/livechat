@@ -147,7 +147,7 @@ describe('zap-baseline.sh (#205)', () => {
     expect(nginx).toBeDefined();
     expect(nginx).toContain(`${root}/ui/nginx.conf:/etc/nginx/conf.d/default.conf:ro`);
     expect(nginx).toContain(`${root}/ui/dist:/usr/share/nginx/html:ro`);
-    expect(nginx).toContain('nginx:1.27-alpine');
+    expect(nginx).toContain('nginx:1.30-alpine');
 
     // ZAP must reach nginx: same network, target is the nginx container.
     const network = /--network (livechat-zap-\S+)/u.exec(nginx ?? '')?.[1];
@@ -217,8 +217,8 @@ describe('zap-baseline.sh (#205)', () => {
     const workflow = readFileSync(join(REPO_ROOT, WORKFLOW), 'utf8');
     const script = readFileSync(join(REPO_ROOT, SCRIPT), 'utf8');
 
-    expect(workflow).toContain('nginx:1.27-alpine');
-    expect(script).toContain('NGINX_IMAGE="${ZAP_NGINX_IMAGE:-nginx:1.27-alpine}"');
+    expect(workflow).toContain('nginx:1.30-alpine');
+    expect(script).toContain('NGINX_IMAGE="${ZAP_NGINX_IMAGE:-nginx:1.30-alpine}"');
     expect(workflow).toContain(`rules_file_name: ${RULES}`);
     expect(script).toContain(`RULES_FILE="$ROOT/${RULES}"`);
     expect(workflow).toContain('cmd_options: "-a -j -I"');

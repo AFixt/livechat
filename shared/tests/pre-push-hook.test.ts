@@ -25,11 +25,20 @@
  */
 /* eslint-disable n/no-sync, security/detect-non-literal-fs-filename */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -59,11 +68,31 @@ const ZERO_SHA_256 = '0'.repeat(64);
 const SHA = 'abc123def4567890abc123def4567890abc123de';
 
 /**
- * Run the real hook against a given stdin, with the gate replaced by a marker.
- * @param stdin - Lines in git's pre-push format (no trailing newline needed).
- * @returns Whether the hook would have run `check:all`.
+ * A stand-in for the fleet secret gate, so these tests exercise the hook and
+ * not the real scanner (which would reject the made-up shas below). It records
+ * the stdin it was handed and exits with FAKE_GATE_EXIT (default 0).
+ * FLEET_SECURITY_HOME points the hook at it; the hook treats that variable as
+ * authoritative, so the real installation is never reached.
  */
-function gateRuns(stdin: string): boolean {
+let fakeHome = '';
+beforeAll(() => {
+  fakeHome = mkdtempSync(join(tmpdir(), 'livechat-pre-push-'));
+  mkdirSync(join(fakeHome, 'bin'));
+  const gate = join(fakeHome, 'bin', 'pre-push-secrets');
+  writeFileSync(gate, `#!/bin/sh\ncat > "${fakeHome}/gate-stdin"\nexit "\${FAKE_GATE_EXIT:-0}"\n`);
+  chmodSync(gate, 0o755);
+});
+afterAll(() => {
+  if (fakeHome) rmSync(fakeHome, { recursive: true, force: true });
+});
+
+/**
+ * Run the real hook against a given stdin, with check:all replaced by a marker.
+ * @param stdin - Lines in git's pre-push format (no trailing newline needed).
+ * @param gateExit - Exit status of the stand-in secret gate.
+ * @returns The hook's exit status and whether it reached `check:all`.
+ */
+function runHook(stdin: string, gateExit = 0): { status: number | null; checked: boolean } {
   const hook = readFileSync(join(REPO_ROOT, '.husky', 'pre-push'), 'utf8');
   const instrumented = hook.replace(/^npm run check:all$/m, `echo "${GATE_MARKER}"`);
   // The replacement must have applied — otherwise this test would silently
@@ -75,9 +104,24 @@ function gateRuns(stdin: string): boolean {
   const run = spawnSync('sh', ['-c', instrumented], {
     input: stdin === '' ? '' : `${stdin}\n`,
     encoding: 'utf8',
+    env: {
+      PATH: process.env['PATH'] ?? '',
+      HOME: process.env['HOME'] ?? '',
+      FLEET_SECURITY_HOME: fakeHome,
+      FAKE_GATE_EXIT: String(gateExit),
+    },
   });
   expect(run.error, 'sh should be available').toBeUndefined();
-  return run.stdout.includes(GATE_MARKER);
+  return { status: run.status, checked: run.stdout.includes(GATE_MARKER) };
+}
+
+/**
+ * Run the hook with a passing secret scan and report only the skip decision.
+ * @param stdin - Lines in git's pre-push format.
+ * @returns Whether the hook would have run `check:all`.
+ */
+function gateRuns(stdin: string): boolean {
+  return runHook(stdin).checked;
 }
 
 describe('pre-push gate — pushes that carry no new commits are skipped', () => {
@@ -150,5 +194,24 @@ describe('pre-push gate — everything else still runs the gate', () => {
 
   it('runs when the local sha is missing entirely', () => {
     expect(gateRuns(`refs/heads/x  refs/heads/x ${SHA}`)).toBe(true);
+  });
+});
+
+describe('pre-push gate — the fleet secret scan', () => {
+  it('hands the scan the refs, and the skip logic still sees them afterwards', () => {
+    const refs = `refs/tags/v1.0.0 ${SHA} refs/tags/v1.0.0 ${ZERO_SHA_1}`;
+    const result = runHook(refs);
+    expect(readFileSync(join(fakeHome, 'gate-stdin'), 'utf8')).toBe(`${refs}\n`);
+    // A tag-only push is skipped, which needs the refs the scan already read.
+    expect(result).toEqual({ status: 0, checked: false });
+  });
+
+  it('blocks the push when the scan fails, even one check:all would skip', () => {
+    const result = runHook(`refs/tags/v1.0.0 ${SHA} refs/tags/v1.0.0 ${ZERO_SHA_1}`, 1);
+    expect(result).toEqual({ status: 1, checked: false });
+  });
+
+  it('blocks an ordinary branch push when the scan fails', () => {
+    expect(runHook(`refs/heads/x ${SHA} refs/heads/x ${ZERO_SHA_1}`, 1).status).toBe(1);
   });
 });

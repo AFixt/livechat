@@ -5,7 +5,7 @@
   "type": "module",
   "main": "src/server.ts",
   "engines": {
-    "node": ">=22 <23"
+    "node": ">=22.22.2 <23"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",

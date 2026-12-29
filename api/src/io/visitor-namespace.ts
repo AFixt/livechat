@@ -1,3 +1,6 @@
+import { isOriginAllowed } from '../middlewares/origin-allowed.js';
+import { Tenant } from '../models/index.js';
+
 import { detach, guard, type SocketErrorPayload } from './detach.js';
 import { GLOBAL_STAFF_ROOM } from './rooms.js';
 
@@ -62,6 +65,15 @@ export function registerVisitorNamespace(deps: VisitorDeps): VisitorNamespace {
       }
       try {
         const session = await deps.services.visitorSession.findByCookie(cookieValue);
+        // CORS does not stop a WebSocket handshake, so match the origin with
+        // the session's tenant here too (ADR-0018).
+        const tenant = await Tenant.findByPk(session.tenantId, {
+          attributes: ['id', 'allowedOrigins'],
+        });
+        if (!isOriginAllowed(socket.handshake.headers.origin, tenant?.allowedOrigins)) {
+          next(new Error('Origin not allowed for this tenant'));
+          return;
+        }
         socket.data.visitorSessionId = session.id;
         socket.data.tenantId = session.tenantId;
         next();

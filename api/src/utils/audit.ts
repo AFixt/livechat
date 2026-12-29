@@ -1,3 +1,5 @@
+import { truncateIp } from './pii-minimize.js';
+
 import type { AuditService } from '../services/audit-service.js';
 import type { Request } from 'express';
 
@@ -21,6 +23,9 @@ export interface AuditDetails {
  * fired-and-forgotten so the row is durable before the response goes out —
  * auth and admin actions are low-volume enough that the extra insert does not
  * matter, and an audit trail that races the response is not much of a trail.
+ *
+ * A record with no signed-in user stores a shortened IP address, like a visitor
+ * session. A signed-in user's record keeps the full address (ADR-0020).
  * @param audit - The audit service.
  * @param req - The request being audited.
  * @param details - Action-specific fields.
@@ -30,13 +35,14 @@ export async function recordAudit(
   req: Request,
   details: AuditDetails,
 ): Promise<void> {
+  const userId = details.userId ?? req.user?.id ?? null;
   await audit.record({
-    userId: details.userId ?? req.user?.id ?? null,
+    userId,
     tenantId: details.tenantId ?? req.user?.tenantId ?? null,
     action: details.action,
     resourceType: details.resourceType,
     resourceId: details.resourceId,
-    ipAddress: req.ip ?? null,
+    ipAddress: userId === null ? truncateIp(req.ip) : (req.ip ?? null),
     userAgent: req.header('user-agent') ?? null,
     metadata: details.metadata,
   });

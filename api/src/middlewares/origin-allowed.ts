@@ -4,17 +4,32 @@ import { ApiError } from '../utils/api-error.js';
 import type { RequestHandler } from 'express';
 
 /**
- * Resolve the tenant slug from a request. Accepts `?tenantKey=...` in the
- * query string or `body.tenantKey` — both forms are used by the widget
- * during init. Falls through to `undefined` when neither is set (let the
- * downstream validator produce the real 400).
+ * Resolve the slug of the tenant that a request acts on, from the same place as
+ * its route: `?tenantKey=...` on a GET or HEAD, `body.tenantKey` on any other
+ * method. Falls through to `undefined` when it is not set (let the downstream
+ * validator produce the real 400).
  */
 function resolveTenantKey(req: Parameters<RequestHandler>[0]): string | undefined {
-  const fromQuery = req.query.tenantKey;
-  if (typeof fromQuery === 'string') return fromQuery;
   const body = req.body as { tenantKey?: unknown } | undefined;
-  if (body !== undefined && typeof body.tenantKey === 'string') return body.tenantKey;
-  return undefined;
+  const tenantKey =
+    req.method === 'GET' || req.method === 'HEAD' ? req.query.tenantKey : body?.tenantKey;
+  return typeof tenantKey === 'string' ? tenantKey : undefined;
+}
+
+/**
+ * Whether a request origin may act for a tenant. A request with no `Origin`
+ * passes, and so does a tenant with no allowed origins (ADR-0018).
+ * @param origin - The `Origin` header value, if any.
+ * @param allowedOrigins - The tenant's `allowed_origins`.
+ * @returns True when the origin is allowed.
+ */
+export function isOriginAllowed(
+  origin: string | undefined,
+  allowedOrigins: string[] | null | undefined,
+): boolean {
+  if (origin === undefined) return true;
+  const allowed = allowedOrigins ?? [];
+  return allowed.length === 0 || allowed.includes(origin);
 }
 
 /**
@@ -48,12 +63,7 @@ export function originAllowed(): RequestHandler {
         next();
         return;
       }
-      const allowed = tenant.allowedOrigins ?? [];
-      if (allowed.length === 0) {
-        next();
-        return;
-      }
-      if (!allowed.includes(origin)) {
+      if (!isOriginAllowed(origin, tenant.allowedOrigins)) {
         next(ApiError.forbidden('Origin not allowed for this tenant'));
         return;
       }

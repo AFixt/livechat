@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-08-15
 - **Deciders:** Karl Groves
+- **Amended by:** [ADR-0023](0023-fleet-secret-scan-on-pre-push.md): the fleet
+  scan on pre-push also blocks on unverified matches
 
 ## Context
 

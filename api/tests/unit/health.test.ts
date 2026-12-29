@@ -65,3 +65,20 @@ describe('GET /api/v1/health', () => {
     expect(res.body).toEqual({ success: true, data: { status: 'ok', socketAdapter: 'disabled' } });
   });
 });
+
+describe('Cache-Control (#225)', () => {
+  it.each(['/api/v1/health', '/v1/health', '/api/v1/no-such-route'])(
+    'marks %s no-store',
+    async (path) => {
+      const env = makeEnv();
+      const logger = pino({ level: 'silent' });
+      const redis = makeStubRedis();
+      const services = createServices({ env, logger, redis });
+      const app = createApp({ env, logger, redis, services, skipRateLimit: true });
+
+      const res = await request(app).get(path);
+
+      expect(res.headers['cache-control']).toBe('no-store');
+    },
+  );
+});
