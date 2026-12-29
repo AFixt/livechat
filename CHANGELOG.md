@@ -60,6 +60,10 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
   that it names.** `GET /privacy/consent` starts a new session when the presented
   one belongs to another tenant.
   ([ADR-0019](docs/adr/0019-consent-model-and-jurisdiction-policy.md))
+- **Production mail requires TLS 1.2 or later**, with a certificate that
+  verifies. Check the mail relay before you deploy: the API sends no mail
+  through a relay that does not support this. See
+  [the deploy runbook](docs/deploy.md). ([#216])
 
 ## [0.5.0] - 2026-12-23
 
@@ -1314,6 +1318,7 @@ had never carried any of it. The product is pre-1.0 and not yet deployed.
 [#207]: https://github.com/AFixt/livechat/pull/207
 [#208]: https://github.com/AFixt/livechat/pull/208
 [#212]: https://github.com/AFixt/livechat/issues/212
+[#216]: https://github.com/AFixt/livechat/issues/216
 [#222]: https://github.com/AFixt/livechat/pull/222
 [#223]: https://github.com/AFixt/livechat/pull/223
 [#225]: https://github.com/AFixt/livechat/issues/225
