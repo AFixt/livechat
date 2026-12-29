@@ -63,19 +63,70 @@ async function closedPort(): Promise<number> {
 }
 
 /**
+ * A minimal SMTP server that records every command it receives and refuses
+ * STARTTLS with a 454, so a test can see whether the client attempted the
+ * upgrade without needing a certificate (#216).
+ * @param advertiseStartTls - Whether the EHLO reply lists STARTTLS.
+ * @param commands - Receives every command verb the client sends.
+ * @returns The listening server.
+ */
+async function startRecordingSmtpServer(
+  advertiseStartTls: boolean,
+  commands: string[],
+): Promise<Server> {
+  const ehlo = advertiseStartTls ? '250-test\r\n250 STARTTLS\r\n' : '250 test\r\n';
+  const server = createServer((socket) => {
+    socket.write('220 test ESMTP\r\n');
+    let pending = '';
+    let inData = false;
+    socket.on('data', (chunk: Buffer) => {
+      const lines = (pending + chunk.toString('utf8')).split('\r\n');
+      pending = lines.pop() ?? '';
+      for (const line of lines.filter(Boolean)) {
+        if (inData) {
+          // Message body: only the lone dot that ends it gets a reply.
+          if (line === '.') {
+            inData = false;
+            socket.write('250 queued\r\n');
+          }
+          continue;
+        }
+        const verb = (/^[A-Z]+/i.exec(line)?.[0] ?? line).toUpperCase();
+        commands.push(verb);
+        if (verb === 'EHLO') socket.write(ehlo);
+        else if (verb === 'STARTTLS') socket.write('454 4.7.0 TLS not available\r\n');
+        else if (verb === 'DATA') {
+          inData = true;
+          socket.write('354 go ahead\r\n');
+        } else if (verb === 'QUIT') socket.end('221 bye\r\n');
+        else socket.write('250 ok\r\n');
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return server;
+}
+
+/**
  * Build the service against `port` with the production logger config writing
  * into `lines`, so assertions see exactly what an operator would.
  * @param port - SMTP port.
  * @param lines - Receives every serialized log line.
+ * @param nodeEnv - The NODE_ENV the service is built for.
  * @returns The email service.
  */
-function serviceOn(port: number, lines: string[]) {
+function serviceOn(
+  port: number,
+  lines: string[],
+  nodeEnv: 'development' | 'production' | 'test' = 'test',
+) {
   const logger = createLogger(
     { NODE_ENV: 'test', LOG_LEVEL: 'info' },
     { write: (line: string) => lines.push(line) },
   );
   return createEmailService({
     env: {
+      NODE_ENV: nodeEnv,
       SMTP_HOST: '127.0.0.1',
       SMTP_PORT: port,
       SMTP_FROM: 'no-reply@livechat.test',
@@ -158,6 +209,48 @@ describe('email-service send failures (#184)', () => {
       'chat:chat-1',
       'user:user-1',
     ]);
+  });
+});
+
+describe('email-service transport encryption (#216)', () => {
+  it('upgrades with STARTTLS whenever the relay offers it', async () => {
+    const commands: string[] = [];
+    server = await startRecordingSmtpServer(true, commands);
+    const email = serviceOn((server.address() as AddressInfo).port, [], 'development');
+
+    await email.sendVerificationEmail(user, 'verify-token');
+
+    expect(commands).toContain('STARTTLS');
+  });
+
+  it('production refuses to send when the relay cannot do STARTTLS', async () => {
+    const commands: string[] = [];
+    server = await startRecordingSmtpServer(false, commands);
+    const lines: string[] = [];
+    const createTransport = vi.spyOn(nodemailer, 'createTransport');
+    const email = serviceOn((server.address() as AddressInfo).port, lines, 'production');
+
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({ tls: { minVersion: 'TLSv1.2' } }),
+    );
+    await email.sendVerificationEmail(user, 'verify-token');
+
+    expect(commands).toContain('STARTTLS');
+    expect(commands).not.toContain('MAIL');
+    expect(JSON.parse(lines.join(''))).toMatchObject({ err: { code: 'ETLS' } });
+  });
+
+  it('outside production a relay without STARTTLS (MailHog) still receives mail', async () => {
+    const commands: string[] = [];
+    server = await startRecordingSmtpServer(false, commands);
+    const lines: string[] = [];
+    const email = serviceOn((server.address() as AddressInfo).port, lines, 'development');
+
+    await email.sendVerificationEmail(user, 'verify-token');
+
+    expect(commands).not.toContain('STARTTLS');
+    expect(commands).toContain('MAIL');
+    expect(lines).toHaveLength(0);
   });
 });
 
