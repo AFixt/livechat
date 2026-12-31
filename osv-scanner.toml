@@ -52,3 +52,27 @@ ignoreUntil = 2027-01-17
 # Exploiting it needs code that escapes untrusted input with escape() and then
 # matches on it; the patterns here come from repo config and CLI calls.
 reason = "Needs untrusted input passed through minimatch.escape(), none here; sequelize-cli's js-beautify (latest) holds editorconfig and glob on minimatch 9. Checked 2026-12-14."
+
+[[IgnoredVulns]]
+id = "GHSA-ph72-6qx5-m2gq"
+ignoreUntil = 2027-01-17
+# glob 10.4.0 to 15.0.4 (medium): with includeChildMatches:false, the ignore
+# pattern is built from an unescaped directory name, so a directory named with
+# glob characters leaks its children and hides its siblings. Fixed in 15.0.5.
+# The production copy is glob 10.5.0: api > sequelize-cli 6.6.5 (latest) >
+# js-beautify 1.15.4 (exact pin, on glob ^10.4.2; even js-beautify 2.0.3 is on
+# ^13.0.6). Checked 2026-12-31. js-beautify calls glob with a fixed ignore list
+# (node_modules and .git) and never sets includeChildMatches. The dev copy
+# (13.0.6) is not part of the production scan.
+reason = "js-beautify (via sequelize-cli, latest) holds glob on 10.x and never sets includeChildMatches:false; fixed only in 15.0.5. Checked 2026-12-31."
+
+[[IgnoredVulns]]
+id = "GHSA-w4g8-mp59-hhc3"
+ignoreUntil = 2027-01-17
+# glob 9.2.0 to below 15.0.14 (low): a custom ignore object's childrenIgnored()
+# is not consulted for literal path prefixes. Fixed in 15.0.14, published
+# 2026-12-25 and inside the 7-day release-age window until 2027-01-08. Same
+# production consumer as GHSA-ph72 above (glob 10.5.0 under js-beautify 1.15.4).
+# Checked 2026-12-31. js-beautify passes a plain array of patterns, not an
+# ignore object with childrenIgnored().
+reason = "glob 15.0.14 is not installable yet (7-day release age) and js-beautify (via sequelize-cli, latest) holds glob on 10.x; it passes a plain pattern array, not a childrenIgnored() object. Checked 2026-12-31."
