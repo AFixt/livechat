@@ -24,7 +24,7 @@ const REQUIRED_ENV: Record<string, string> = {
 };
 
 const REQUIRED_KEYS = Object.keys(REQUIRED_ENV);
-const TRANSPORT_KEYS = ['DB_SSL', 'REDIS_TLS', 'ALLOW_PLAINTEXT_BACKENDS'];
+const TRANSPORT_KEYS = ['DB_SSL', 'DB_SSL_CA', 'REDIS_TLS', 'ALLOW_PLAINTEXT_BACKENDS'];
 
 let savedEnv: Record<string, string | undefined>;
 
@@ -79,6 +79,7 @@ describe('loadEnv', () => {
     process.env['NODE_ENV'] = 'production';
     // Production refuses to boot without TLS to DB + Redis (#217).
     process.env['DB_SSL'] = 'true';
+    process.env['DB_SSL_CA'] = '-----BEGIN CERTIFICATE-----';
     process.env['REDIS_TLS'] = 'true';
     // Explicitly ensure the S3 credentials are absent from the environment.
     for (const key of ['S3_ACCESS_KEY', 'S3_SECRET_KEY', 'S3_BUCKET', 'S3_ENDPOINT']) {
@@ -102,7 +103,7 @@ describe('loadEnv', () => {
 
   it.each([
     ['DB_SSL', { REDIS_TLS: 'true' }, ['DB_SSL=true']],
-    ['REDIS_TLS', { DB_SSL: 'true' }, ['REDIS_TLS=true']],
+    ['REDIS_TLS', { DB_SSL: 'true', DB_SSL_CA: '-----BEGIN CERTIFICATE-----' }, ['REDIS_TLS=true']],
     ['both', {}, ['DB_SSL=true', 'REDIS_TLS=true']],
   ])('refuses to boot in production when %s is not enabled (#217)', async (_name, tls, named) => {
     for (const [key, value] of Object.entries(REQUIRED_ENV)) process.env[key] = value;
@@ -115,6 +116,36 @@ describe('loadEnv', () => {
     const { loadEnv } = await import('./env.js');
     expect(() => loadEnv()).toThrow(/Refusing to start in production/);
     for (const token of named) expect(() => loadEnv()).toThrow(token);
+  });
+
+  it.each([
+    ['without the plaintext opt-out', {}],
+    ['with the plaintext opt-out', { ALLOW_PLAINTEXT_BACKENDS: 'true' }],
+  ])(
+    'refuses to boot in production with DB_SSL=true and no DB_SSL_CA, %s (CISO-113)',
+    async (_name, extra) => {
+      for (const [key, value] of Object.entries(REQUIRED_ENV)) process.env[key] = value;
+      for (const key of TRANSPORT_KEYS) Reflect.deleteProperty(process.env, key);
+      Object.assign(process.env, { DB_SSL: 'true', REDIS_TLS: 'true', ...extra });
+      process.env['NODE_ENV'] = 'production';
+
+      const { loadEnv } = await import('./env.js');
+      expect(() => loadEnv()).toThrow(/DB_SSL=true and no DB_SSL_CA/);
+    },
+  );
+
+  it('boots in production with DB_SSL=true and a DB_SSL_CA (CISO-113)', async () => {
+    for (const [key, value] of Object.entries(REQUIRED_ENV)) process.env[key] = value;
+    for (const key of TRANSPORT_KEYS) Reflect.deleteProperty(process.env, key);
+    Object.assign(process.env, {
+      DB_SSL: 'true',
+      DB_SSL_CA: '-----BEGIN CERTIFICATE-----',
+      REDIS_TLS: 'true',
+    });
+    process.env['NODE_ENV'] = 'production';
+
+    const { loadEnv } = await import('./env.js');
+    expect(() => loadEnv()).not.toThrow();
   });
 
   it('allows plaintext backends in production only with the explicit opt-out (#217)', async () => {
