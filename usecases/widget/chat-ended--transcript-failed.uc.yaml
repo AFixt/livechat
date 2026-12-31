@@ -1,0 +1,37 @@
+id: widget-chat-ended--transcript-failed
+title: "Visitor is told when the emailed transcript could not be sent"
+extends: widget-chat-ended
+type: negative
+description: |
+  §5.1.7 / #247 — when the visitor asks for an emailed transcript and the
+  request fails, the chat-ended panel shows an error in an `alert`, which a
+  screen reader announces. The address the visitor typed stays in the field, the
+  panel stays open, and submitting again is the retry. Nothing moves the widget
+  back to its closed state, because no email will come.
+
+  A rejected address (400 or 422) says to check the email address; any other
+  failure (401, 403, 404, a server error, no network) says to try again in a
+  moment. The failing response is a server-side condition that the
+  accessibility DSL cannot create, so the failure itself is exercised in the
+  widget unit tests (`widget/src/states/ended.test.tsx`).
+
+expected_result: >-
+  The chat-ended panel shows an announced error, keeps the typed email address
+  and does not return to the closed trigger.
+
+preconditions:
+  - The visitor was in an active chat that a support agent has just ended.
+  - The transcript request fails (a failing server response, set up outside the
+    DSL).
+
+data:
+  transcript_email: "visitor@example.com"
+
+# Reuse the parent through the submit (steps 1-7), then expect the error instead
+# of the closed trigger.
+steps_override:
+  from_step: 8
+  steps:
+    - 'verify: alert "We could not send the transcript"'
+    - 'locate: field "Email address (optional)"'
+    - 'locate: button "Send me the transcript"'

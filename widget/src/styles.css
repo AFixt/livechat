@@ -157,7 +157,8 @@ button.primary:focus-visible {
   outline-offset: 2px;
 }
 
-button.primary:disabled {
+button.primary:disabled,
+button.primary[aria-disabled='true'] {
   opacity: 50%;
   cursor: not-allowed;
 }
