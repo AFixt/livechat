@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
 
 import { LiveRegion } from './components/live-region.js';
-import { ReconnectBanner } from './components/reconnect-banner.js';
+import { ReconnectBanner, type ConnectionStatus } from './components/reconnect-banner.js';
 import { useChatConnection } from './hooks/use-chat-connection.js';
 import { useDelayedFlag } from './hooks/use-delayed-flag.js';
 import { useFocusReturn } from './hooks/use-focus-return.js';
@@ -62,7 +62,7 @@ export function App(props: AppProps): preact.JSX.Element {
   // Transient connection state — surfaced as an aria-live banner while the
   // socket is reconnecting (issue #69). Kept out of the state machine so it
   // never perturbs the documented widget states.
-  const [reconnecting, setReconnecting] = useState(false);
+  const [connection, setConnection] = useState<ConnectionStatus>('ok');
   const [supportHoursText, setSupportHoursText] = useState<string | undefined>(undefined);
   // §5.1.2: the invitation appears "after a short period", not the instant
   // support comes online. `supportAvailable` still drives the offline/online
@@ -182,7 +182,7 @@ export function App(props: AppProps): preact.JSX.Element {
   // Owns the active chat's socket subscription, including reconnect re-join +
   // transcript backfill (issue #69). Extracted so its branching stays out of
   // this component's complexity budget.
-  useChatConnection(model.chatId, dispatch, setReconnecting);
+  useChatConnection(model.chatId, dispatch, setConnection);
 
   // Support's typing indicator (#80). A separate subscription rather than
   // folding it into `useChatConnection`: that hook owns reconnect and backfill,
@@ -251,9 +251,16 @@ export function App(props: AppProps): preact.JSX.Element {
     }
   };
 
-  const handleSend = (body: string): void => {
-    if (model.chatId === null) return;
+  const handleSend = (body: string): boolean => {
+    if (model.chatId === null) return false;
     const socket = getVisitorSocket();
+    // socket.io buffers an emit made while disconnected and sends it only on a
+    // later connect, so a message sent now would look sent and never leave the
+    // browser. Refuse it, say so, and let the compose box keep the text (#248).
+    if (!socket.connected) {
+      announceLiveMessage('Not connected. Your message was not sent.');
+      return false;
+    }
     socket.emit('chat:message', { chatId: model.chatId, body });
     dispatch({
       type: 'message_sent',
@@ -264,6 +271,7 @@ export function App(props: AppProps): preact.JSX.Element {
         deliveredAt: new Date().toISOString(),
       },
     });
+    return true;
   };
 
   const handleEnd = (): void => {
@@ -297,7 +305,7 @@ export function App(props: AppProps): preact.JSX.Element {
               ×
             </button>
           </header>
-          <ReconnectBanner active={reconnecting} />
+          <ReconnectBanner status={connection} />
           <div class="panel-body">
             {model.state === 'initial' && (
               <CustomerInitiatedState

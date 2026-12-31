@@ -7,7 +7,8 @@ const TYPING_IDLE_MS = 1500;
 
 interface ActiveProps {
   messages: WidgetMessage[];
-  onSend: (body: string) => void;
+  /** Returns false when the message was not sent: the draft is then kept. */
+  onSend: (body: string) => boolean;
   onEnd: () => void;
   /** Emit a typing start/stop signal to support (debounced by this component). */
   onTyping: (isTyping: boolean) => void;
@@ -58,8 +59,7 @@ export function ActiveState(props: ActiveProps): preact.JSX.Element {
     e.preventDefault();
     if (draft.trim() === '') return;
     stopTyping();
-    props.onSend(draft.trim());
-    setDraft('');
+    if (props.onSend(draft.trim())) setDraft('');
     composeRef.current?.focus();
   };
 

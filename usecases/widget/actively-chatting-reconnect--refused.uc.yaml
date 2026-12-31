@@ -1,0 +1,35 @@
+id: widget-reconnect--refused
+title: "Visitor is told to reload when the chat connection is refused"
+extends: widget-reconnect
+type: negative
+description: |
+  §3 / #248 — when the realtime connection is refused (the handshake fails, or a
+  reconnect after a drop is refused) socket.io does not retry on its own. The
+  panel then replaces "Connection lost. Reconnecting…" with "Not connected to
+  chat. Reload this page to try again.", and the change is announced through the
+  global live region. The banner carries no live-region role of its own, so the
+  status is spoken once.
+
+  While the socket is not connected, sending a message does not show it as sent
+  and does not lose it: the compose box keeps the typed text, and "Not connected.
+  Your message was not sent." is announced.
+
+  A refused handshake is a server-side condition that the accessibility DSL
+  cannot create, so it is exercised in the widget unit tests
+  (`widget/src/hooks/use-chat-connection.test.ts`, `widget/src/states/active.test.tsx`).
+
+expected_result: >-
+  The panel tells the visitor that chat is not connected and to reload the page,
+  and a message sent meanwhile stays in the compose box instead of appearing
+  as sent.
+
+preconditions:
+  - A chat is already active (see widget-customer-initiates.uc.yaml).
+  - The realtime connection was refused by the server (set up outside the DSL).
+
+data: {}
+
+steps_override:
+  from_step: 2
+  steps:
+    - 'locate: text "Not connected to chat. Reload this page to try again."'
