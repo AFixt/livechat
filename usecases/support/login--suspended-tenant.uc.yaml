@@ -23,7 +23,7 @@ data:
   password: "Staff!Password1"
 
 steps_override:
-  from_step: 10
+  from_step: 11
   steps:
     - 'activate: button "Sign in"'
     - >-
