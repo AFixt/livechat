@@ -5,6 +5,7 @@ import { playAlert } from '../services/audio.js';
 import { announceLiveMessage } from '../services/live-region.js';
 import { getVisitorSocket } from '../services/socket.js';
 
+import type { ConnectionStatus } from '../components/reconnect-banner.js';
 import type { WidgetAction } from '../state-machine.js';
 import type { WidgetMessage } from '../types.js';
 
@@ -45,12 +46,12 @@ async function syncTranscript(
  * component's complexity.
  * @param chatId - The active chat id, or null when there is no chat.
  * @param dispatch - The widget reducer dispatch.
- * @param setReconnecting - Setter for the reconnecting banner flag.
+ * @param setConnection - Setter for the connection status the banner shows.
  */
 export function useChatConnection(
   chatId: string | null,
   dispatch: (action: WidgetAction) => void,
-  setReconnecting: (value: boolean) => void,
+  setConnection: (value: ConnectionStatus) => void,
 ): void {
   useEffect(() => {
     if (chatId === null) return;
@@ -81,31 +82,45 @@ export function useChatConnection(
         type: p.endedBy === 'support' ? 'chat_ended_by_support' : 'chat_ended_by_customer',
       });
     };
-    const onDisconnect = (): void => {
+    // Whether the socket is down, so the "lost" notice is spoken once per outage.
+    let down = false;
+    // The socket is down. If socket.io will retry (`socket.active`), say so; if
+    // it will not (the server refused the handshake or closed the connection),
+    // say that and what to do: socket.io never retries on its own then (#248).
+    const markDown = (): void => {
       droppedSinceJoin = true;
-      setReconnecting(true);
-      announceLiveMessage('Connection lost. Reconnecting…');
+      if (socket.active) {
+        setConnection('reconnecting');
+        if (!down) announceLiveMessage('Connection lost. Reconnecting…');
+      } else {
+        setConnection('failed');
+        announceLiveMessage('Not connected to chat. Reload this page to try again.');
+      }
+      down = true;
     };
     const onConnect = (): void => {
       // Room membership does not survive a new socket, so re-enter on every
       // (re)connect; backfill only when we had actually dropped.
       socket.emit('chat:join', { chatId });
+      down = false;
       if (!droppedSinceJoin) return;
       droppedSinceJoin = false;
-      setReconnecting(false);
+      setConnection('ok');
       announceLiveMessage('Reconnected.');
       void syncTranscript(chatId, dispatch);
     };
 
     socket.on('chat:message', onMessage);
     socket.on('chat:ended', onEnded);
-    socket.on('disconnect', onDisconnect);
+    socket.on('disconnect', markDown);
+    socket.on('connect_error', markDown);
     socket.on('connect', onConnect);
     return () => {
       socket.off('chat:message', onMessage);
       socket.off('chat:ended', onEnded);
-      socket.off('disconnect', onDisconnect);
+      socket.off('disconnect', markDown);
+      socket.off('connect_error', markDown);
       socket.off('connect', onConnect);
     };
-  }, [chatId, dispatch, setReconnecting]);
+  }, [chatId, dispatch, setConnection]);
 }
