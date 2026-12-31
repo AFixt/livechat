@@ -40,6 +40,15 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
   ([ADR-0005](docs/adr/0005-observability-stack.md))
 - **Password reset and invitation links have their token in the URL fragment**,
   which browsers do not send to a server.
+- **`mysql2` 3.25.0 → 3.27.0**, which no longer fetches the MySQL server's RSA
+  public key over a connection without TLS. The API and the Sequelize CLI set
+  `allowPublicKeyRetrieval` only when `DB_SSL` is off and either `NODE_ENV` is not
+  `production` or `ALLOW_PLAINTEXT_BACKENDS` is true; otherwise it is not set.
+  (CISO-113)
+- **A production start with `DB_SSL=true` and no `DB_SSL_CA` is refused**, also
+  for the Sequelize CLI. Without a CA, the connection accepts any publicly
+  trusted certificate for any host name. This applies even with
+  `ALLOW_PLAINTEXT_BACKENDS`. (CISO-113)
 - **`axios` 1.21.1 → 1.22.0 in `ui`** (GHSA-26pv-57r2-4g6r).
 - **`ws` 8.23.1 → 8.23.4** (GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w, denial
   of service). Socket.IO uses it for every WebSocket connection.
