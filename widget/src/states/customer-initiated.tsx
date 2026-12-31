@@ -64,7 +64,9 @@ export function CustomerInitiatedState(props: CustomerInitiatedProps): preact.JS
           }}
         />
       </label>
-      <button type="submit" class="primary" disabled={submitting}>
+      {/* aria-disabled, not disabled: the focused button keeps focus while the
+          chat is created (#247). onSubmit already ignores a second submit. */}
+      <button type="submit" class="primary" aria-disabled={submitting}>
         {submitting ? 'Starting…' : 'Start chat'}
       </button>
     </form>
