@@ -14,46 +14,49 @@ test.describe('Login is refused, with an accessible reason, while the tenant is 
     // Step 1: Access start location
     await page.goto('http://localhost:5174/login');
 
-    // Step 2: Locate heading "Sign in" (login--suspended-tenant.uc.yaml:1)
+    // Step 2: Verify title "Sign in — AFixt livechat" (login--suspended-tenant.uc.yaml:1)
+    await expect(page).toHaveTitle('Sign in — AFixt livechat');
+
+    // Step 3: Locate heading "Sign in" (login--suspended-tenant.uc.yaml:2)
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
 
-    // Step 3: Locate textbox "Email address" (login--suspended-tenant.uc.yaml:2)
+    // Step 4: Locate textbox "Email address" (login--suspended-tenant.uc.yaml:3)
     await expect(page.getByRole('textbox', { name: 'Email address', exact: true })).toBeVisible();
 
-    // Step 4: Focus textbox "Email address" (login--suspended-tenant.uc.yaml:3)
-    const step4_el = page.getByRole('textbox', { name: 'Email address', exact: true });
-    await step4_el.focus();
-    await expect(step4_el).toBeFocused();
+    // Step 5: Focus textbox "Email address" (login--suspended-tenant.uc.yaml:4)
+    const step5_el = page.getByRole('textbox', { name: 'Email address', exact: true });
+    await step5_el.focus();
+    await expect(step5_el).toBeFocused();
 
-    // Step 5: Enter textbox "Email address" value "peter@initech.example" (login--suspended-tenant.uc.yaml:4)
+    // Step 6: Enter textbox "Email address" value "peter@initech.example" (login--suspended-tenant.uc.yaml:5)
     await page.getByRole('textbox', { name: 'Email address', exact: true }).fill('peter@initech.example');
 
-    // Step 6: Locate field contains "Password" (login--suspended-tenant.uc.yaml:5)
+    // Step 7: Locate field contains "Password" (login--suspended-tenant.uc.yaml:6)
     await expect(page.getByLabel('Password', { exact: false })).toBeVisible();
 
-    // Step 7: Focus field contains "Password" (login--suspended-tenant.uc.yaml:6)
-    const step7_el = page.getByLabel('Password', { exact: false });
-    await step7_el.focus();
-    await expect(step7_el).toBeFocused();
+    // Step 8: Focus field contains "Password" (login--suspended-tenant.uc.yaml:7)
+    const step8_el = page.getByLabel('Password', { exact: false });
+    await step8_el.focus();
+    await expect(step8_el).toBeFocused();
 
-    // Step 8: Enter field contains "Password" value "Staff!Password1" (login--suspended-tenant.uc.yaml:7)
+    // Step 9: Enter field contains "Password" value "Staff!Password1" (login--suspended-tenant.uc.yaml:8)
     await page.getByLabel('Password', { exact: false }).fill('Staff!Password1');
 
-    // Step 9: Locate button "Sign in" (login--suspended-tenant.uc.yaml:8)
+    // Step 10: Locate button "Sign in" (login--suspended-tenant.uc.yaml:9)
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 
-    // Step 10: Focus button "Sign in" (login--suspended-tenant.uc.yaml:9)
-    const step10_el = page.getByRole('button', { name: 'Sign in', exact: true });
-    await step10_el.focus();
-    await expect(step10_el).toBeFocused();
+    // Step 11: Focus button "Sign in" (login--suspended-tenant.uc.yaml:10)
+    const step11_el = page.getByRole('button', { name: 'Sign in', exact: true });
+    await step11_el.focus();
+    await expect(step11_el).toBeFocused();
 
-    // Step 11: Activate button "Sign in" (login--suspended-tenant.uc.yaml:1)
+    // Step 12: Activate button "Sign in" (login--suspended-tenant.uc.yaml:1)
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
-    // Step 12: Verify alert "Your organization's access is not active. Please contact your administrator." (login--suspended-tenant.uc.yaml:2)
+    // Step 13: Verify alert "Your organization's access is not active. Please contact your administrator." (login--suspended-tenant.uc.yaml:2)
     await expect(page.getByRole('alert').filter({ hasText: 'Your organization\'s access is not active. Please contact your administrator.' })).toBeVisible();
 
-    // Step 13: Verify url "http://localhost:5174/login" (login--suspended-tenant.uc.yaml:3)
+    // Step 14: Verify url "http://localhost:5174/login" (login--suspended-tenant.uc.yaml:3)
     await expect(page).toHaveURL('http://localhost:5174/login');
 
   });

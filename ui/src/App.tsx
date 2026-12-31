@@ -8,6 +8,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { AuthGate } from './components/auth-gate.js';
 import { LiveRegion } from './components/live-region.js';
+import { RouteTitle } from './components/route-title.js';
 import { AppShell } from './layouts/app-shell.js';
 import { AcceptInvitationPage } from './pages/accept-invitation.js';
 import { AdminInvitationsPage } from './pages/admin/invitations.js';
@@ -40,6 +41,7 @@ export function App(): React.JSX.Element {
         <SnackbarProvider maxSnack={3} anchorOrigin={{ vertical: 'top', horizontal: 'right' }}>
           <BrowserRouter>
             <LiveRegion />
+            <RouteTitle />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/accept-invitation" element={<AcceptInvitationPage />} />

@@ -3,7 +3,9 @@ title: "Support staff signs in"
 type: positive
 description: |
   A staff user navigates to the support console, enters valid credentials, and
-  lands on the dashboard. Exercised in Playwright against a real browser;
+  lands on the dashboard. The browser tab title names each page: "Sign in —
+  AFixt livechat" on the sign-in page and "Dashboard — AFixt livechat" after
+  signing in (WCAG 2.4.2, #250). Exercised in Playwright against a real browser;
   requires the api + docker-compose stack to be running so the
   POST /auth/login round-trips successfully.
 
@@ -11,7 +13,7 @@ start_location: "http://localhost:5174/login"
 
 expected_result: >-
   The staff user is authenticated and lands on the dashboard (url "/",
-  heading "Dashboard").
+  heading "Dashboard"); each page's tab title names it.
 
 preconditions:
   - A staff user exists in the database with the credentials below.
@@ -25,6 +27,7 @@ data:
 # role form; a password input has no role, so it matches by substring.
 # See usecases/README.md, "Targeting required fields".
 steps:
+  - verify: title "Sign in — AFixt livechat"
   - locate: heading "Sign in"
   - locate: textbox "Email address"
   - focus: textbox "Email address"
@@ -37,3 +40,4 @@ steps:
   - activate: button "Sign in"
   - verify: url "http://localhost:5174/"
   - locate: heading "Dashboard"
+  - verify: title "Dashboard — AFixt livechat"

@@ -1,8 +1,22 @@
 {
   "app": {
     "title": "livechat support console",
+    "pageTitle": "{{page}} — AFixt livechat",
     "loading": "Loading…",
     "error": "Something went wrong"
+  },
+  "pageTitle": {
+    "login": "Sign in",
+    "acceptInvitation": "Accept invitation",
+    "forgotPassword": "Forgot password",
+    "resetPassword": "Reset password",
+    "verifyEmail": "Verify email",
+    "dashboard": "Dashboard",
+    "availability": "Availability",
+    "preferences": "Preferences",
+    "adminTenants": "Tenants",
+    "adminUsers": "Users",
+    "adminInvitations": "Invitations"
   },
   "nav": {
     "dashboard": "Dashboard",
