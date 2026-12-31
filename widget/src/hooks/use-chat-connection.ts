@@ -110,6 +110,12 @@ export function useChatConnection(
       void syncTranscript(chatId, dispatch);
     };
 
+    // A handshake refused before this effect ran (the presence socket opens at
+    // widget load, ahead of any chat) emitted its `connect_error` to no one:
+    // read the state the socket is in now. Not connected and not retrying means
+    // it was refused (#248).
+    if (!socket.connected && !socket.active) markDown();
+
     socket.on('chat:message', onMessage);
     socket.on('chat:ended', onEnded);
     socket.on('disconnect', markDown);

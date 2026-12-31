@@ -73,6 +73,22 @@ describe('useChatConnection connection status (#248)', () => {
     expect(announce).toHaveBeenCalledWith('Not connected to chat. Reload this page to try again.');
   });
 
+  it('says it is not connected when the handshake was refused before the chat mounted', () => {
+    socket.active = false;
+    const setConnection = mount();
+
+    expect(setConnection).toHaveBeenLastCalledWith('failed');
+    expect(announce).toHaveBeenCalledWith('Not connected to chat. Reload this page to try again.');
+  });
+
+  it('shows nothing when the socket is still connecting as the chat mounts', () => {
+    socket.active = true;
+    const setConnection = mount();
+
+    expect(setConnection).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
   it('says it is not connected when a reconnect is refused after a drop', () => {
     const setConnection = mount();
     socket.connected = true;
