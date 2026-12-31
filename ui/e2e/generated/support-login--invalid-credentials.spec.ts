@@ -13,38 +13,41 @@ test.describe('Login rejects wrong password with an accessible alert', () => {
     // Step 1: Access start location
     await page.goto('http://localhost:5174/login');
 
-    // Step 2: Locate heading "Sign in" (login--invalid-credentials.uc.yaml:1)
+    // Step 2: Verify title "Sign in — AFixt livechat" (login--invalid-credentials.uc.yaml:1)
+    await expect(page).toHaveTitle('Sign in — AFixt livechat');
+
+    // Step 3: Locate heading "Sign in" (login--invalid-credentials.uc.yaml:2)
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
 
-    // Step 3: Locate textbox "Email address" (login--invalid-credentials.uc.yaml:2)
+    // Step 4: Locate textbox "Email address" (login--invalid-credentials.uc.yaml:3)
     await expect(page.getByRole('textbox', { name: 'Email address', exact: true })).toBeVisible();
 
-    // Step 4: Focus textbox "Email address" (login--invalid-credentials.uc.yaml:3)
-    const step4_el = page.getByRole('textbox', { name: 'Email address', exact: true });
-    await step4_el.focus();
-    await expect(step4_el).toBeFocused();
+    // Step 5: Focus textbox "Email address" (login--invalid-credentials.uc.yaml:4)
+    const step5_el = page.getByRole('textbox', { name: 'Email address', exact: true });
+    await step5_el.focus();
+    await expect(step5_el).toBeFocused();
 
-    // Step 5: Enter textbox "Email address" value "staff@acme.example" (login--invalid-credentials.uc.yaml:4)
+    // Step 6: Enter textbox "Email address" value "staff@acme.example" (login--invalid-credentials.uc.yaml:5)
     await page.getByRole('textbox', { name: 'Email address', exact: true }).fill('staff@acme.example');
 
-    // Step 6: Locate field contains "Password" (login--invalid-credentials.uc.yaml:5)
+    // Step 7: Locate field contains "Password" (login--invalid-credentials.uc.yaml:6)
     await expect(page.getByLabel('Password', { exact: false })).toBeVisible();
 
-    // Step 7: Focus field contains "Password" (login--invalid-credentials.uc.yaml:6)
-    const step7_el = page.getByLabel('Password', { exact: false });
-    await step7_el.focus();
-    await expect(step7_el).toBeFocused();
+    // Step 8: Focus field contains "Password" (login--invalid-credentials.uc.yaml:7)
+    const step8_el = page.getByLabel('Password', { exact: false });
+    await step8_el.focus();
+    await expect(step8_el).toBeFocused();
 
-    // Step 8: Enter field contains "Password" value "definitely-wrong-pass" (login--invalid-credentials.uc.yaml:1)
+    // Step 9: Enter field contains "Password" value "definitely-wrong-pass" (login--invalid-credentials.uc.yaml:1)
     await page.getByLabel('Password', { exact: false }).fill('definitely-wrong-pass');
 
-    // Step 9: Activate button "Sign in" (login--invalid-credentials.uc.yaml:2)
+    // Step 10: Activate button "Sign in" (login--invalid-credentials.uc.yaml:2)
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
-    // Step 10: Verify alert "Invalid email or password" (login--invalid-credentials.uc.yaml:3)
+    // Step 11: Verify alert "Invalid email or password" (login--invalid-credentials.uc.yaml:3)
     await expect(page.getByRole('alert').filter({ hasText: 'Invalid email or password' })).toBeVisible();
 
-    // Step 11: Verify url "http://localhost:5174/login" (login--invalid-credentials.uc.yaml:4)
+    // Step 12: Verify url "http://localhost:5174/login" (login--invalid-credentials.uc.yaml:4)
     await expect(page).toHaveURL('http://localhost:5174/login');
 
   });
