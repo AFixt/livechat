@@ -14,15 +14,21 @@ interface EndedProps {
 export function EndedState(props: EndedProps): preact.JSX.Element {
   const [email, setEmail] = useState('');
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const onSubmit = (e: Event): void => {
     e.preventDefault();
     if (email.trim() === '' || sending) return;
     setSending(true);
+    setError(null);
     void (async () => {
       try {
         await props.onEmailTranscript(email.trim());
         props.onDone();
+      } catch {
+        // The typed address stays in the field, so submitting again is the
+        // retry. Shown in a `role="alert"`, which announces it (#247).
+        setError('We could not send the transcript. Check the address and try again.');
       } finally {
         setSending(false);
       }
@@ -33,6 +39,11 @@ export function EndedState(props: EndedProps): preact.JSX.Element {
     <div>
       <p>Chat ended. Would you like an email copy of this conversation?</p>
       <form class="stack" onSubmit={onSubmit}>
+        {error !== null && (
+          <div class="alert" role="alert">
+            {error}
+          </div>
+        )}
         <label class="field">
           <span>Email address (optional)</span>
           <input
@@ -44,7 +55,9 @@ export function EndedState(props: EndedProps): preact.JSX.Element {
             }}
           />
         </label>
-        <button type="submit" class="primary" disabled={sending}>
+        {/* aria-disabled, not disabled: the focused button must keep focus while
+            the request runs (#247). onSubmit already ignores a second submit. */}
+        <button type="submit" class="primary" aria-disabled={sending}>
           {sending ? 'Sending…' : 'Send me the transcript'}
         </button>
         <button type="button" onClick={props.onDone}>
