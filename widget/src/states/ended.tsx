@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
 
+import { ApiRequestError } from '../services/api.js';
+
 interface EndedProps {
   onEmailTranscript: (email: string) => Promise<void>;
   onDone: () => void;
@@ -25,10 +27,16 @@ export function EndedState(props: EndedProps): preact.JSX.Element {
       try {
         await props.onEmailTranscript(email.trim());
         props.onDone();
-      } catch {
+      } catch (err) {
         // The typed address stays in the field, so submitting again is the
-        // retry. Shown in a `role="alert"`, which announces it (#247).
-        setError('We could not send the transcript. Check the address and try again.');
+        // retry. Shown in a `role="alert"`, which announces it (#247). Only a
+        // rejected address (400/422) blames the address; any other failure
+        // (401, 403, 404, 5xx, network) says to try again.
+        setError(
+          err instanceof ApiRequestError && (err.status === 400 || err.status === 422)
+            ? 'We could not send the transcript. Check the email address and try again.'
+            : 'We could not send the transcript. Try again in a moment.',
+        );
       } finally {
         setSending(false);
       }
