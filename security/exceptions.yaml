@@ -157,6 +157,27 @@ exceptions:
     expires: 2027-01-17
     status: active
 
+  - id: dep-glob-ignore-pattern-leaks
+    tool: osv-scanner
+    source: osv-scanner.toml (IgnoredVulns)
+    rules:
+      - GHSA-ph72-6qx5-m2gq
+      - GHSA-w4g8-mp59-hhc3
+    owner: "@AFixt/security"
+    reason: >-
+      glob 10.4.0 to 15.0.4 builds an ignore pattern from an unescaped directory
+      name when includeChildMatches is false (medium), and glob below 15.0.14
+      skips a custom ignore object's childrenIgnored() for literal path
+      prefixes (low). The production copy is glob 10.5.0 under api >
+      sequelize-cli 6.6.5 (latest) > js-beautify 1.15.4 (exact pin, glob
+      ^10.4.2). js-beautify passes a fixed pattern array and sets neither
+      option. 15.0.14 is not installable until 2027-01-08 (7-day release age).
+      Checked 2026-12-31.
+    added: 2026-12-31
+    # Aligned with osv-scanner.toml `ignoreUntil = 2027-01-17`.
+    expires: 2027-01-17
+    status: active
+
   - id: dep-minimatch-pattern-amplification
     tool: osv-scanner
     source: osv-scanner.toml (IgnoredVulns)
