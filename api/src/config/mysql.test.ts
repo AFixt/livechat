@@ -92,13 +92,14 @@ describe('createSequelize DB TLS', () => {
     );
     expect(sslOf(sequelize)).toEqual({
       rejectUnauthorized: true,
+      verifyIdentity: true,
       ca: '-----BEGIN CERTIFICATE-----',
     });
   });
 
   it('enables ssl without a ca when DB_SSL is true but no CA is supplied', () => {
     const sequelize = createSequelize({ ...baseEnv, DB_SSL: true, DB_SSL_CA: '' }, logger);
-    expect(sslOf(sequelize)).toEqual({ rejectUnauthorized: true });
+    expect(sslOf(sequelize)).toEqual({ rejectUnauthorized: true, verifyIdentity: true });
   });
 });
 

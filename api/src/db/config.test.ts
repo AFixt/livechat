@@ -90,17 +90,32 @@ afterEach(() => {
 });
 
 describe('Sequelize CLI config vs createSequelize (CISO-113)', () => {
-  it.each(matrix)('agree on ssl and allowPublicKeyRetrieval: %o', (scenario) => {
+  // The CLI refuses to load in production without TLS or the opt-out, so that
+  // one scenario has no options to compare (its refusal is tested below).
+  const loadable = matrix.filter(
+    (s) => !(s.nodeEnv === 'production' && !s.dbSsl && !s.allowPlaintext),
+  );
+
+  it.each(loadable)('agree on ssl and allowPublicKeyRetrieval: %o', (scenario) => {
     const cli = cliOptions(scenario);
     const app = appOptions(scenario);
     expect(cli.allowPublicKeyRetrieval).toBe(app.allowPublicKeyRetrieval);
     expect(cli.ssl).toEqual(app.ssl);
   });
 
+  it('checks the host name whenever TLS is on, in the app and the CLI', () => {
+    const withTls = loadable.filter((s) => s.dbSsl);
+    expect(withTls.length).toBeGreaterThan(0);
+    for (const s of withTls) {
+      expect((cliOptions(s).ssl as { verifyIdentity?: boolean }).verifyIdentity).toBe(true);
+      expect((appOptions(s).ssl as { verifyIdentity?: boolean }).verifyIdentity).toBe(true);
+    }
+  });
+
   it('sets the flag in exactly the plaintext-by-choice cases', () => {
-    const flagged = matrix.filter((s) => cliOptions(s).allowPublicKeyRetrieval === true);
+    const flagged = loadable.filter((s) => cliOptions(s).allowPublicKeyRetrieval === true);
     expect(flagged).toEqual(
-      matrix.filter((s) => !s.dbSsl && (s.nodeEnv !== 'production' || s.allowPlaintext)),
+      loadable.filter((s) => !s.dbSsl && (s.nodeEnv !== 'production' || s.allowPlaintext)),
     );
     // development x2 (allowPlaintext on/off), test x2, production with the opt-out.
     expect(flagged).toHaveLength(5);
@@ -112,5 +127,29 @@ describe('Sequelize CLI config vs createSequelize (CISO-113)', () => {
     vi.stubEnv('DB_SSL_CA', '');
     Reflect.deleteProperty(require.cache, CONFIG_PATH);
     expect(() => require(CONFIG_PATH)).toThrow(/DB_SSL=true and no DB_SSL_CA/);
+  });
+
+  it('reads DB_SSL as the app does: 1 turns TLS on for migrations too', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DB_SSL', '1');
+    vi.stubEnv('DB_SSL_CA', CA);
+    Reflect.deleteProperty(require.cache, CONFIG_PATH);
+    const config = require(CONFIG_PATH) as Record<string, { dialectOptions: DialectOptions }>;
+    expect(config['production']!.dialectOptions.ssl).toMatchObject({ rejectUnauthorized: true });
+  });
+
+  it('refuses a DB_SSL value the app would refuse', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('DB_SSL', 'yes');
+    Reflect.deleteProperty(require.cache, CONFIG_PATH);
+    expect(() => require(CONFIG_PATH)).toThrow(/DB_SSL must be true or false/);
+  });
+
+  it('refuses to load in production without TLS, unless plaintext is opted into', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DB_SSL', 'false');
+    vi.stubEnv('ALLOW_PLAINTEXT_BACKENDS', 'false');
+    Reflect.deleteProperty(require.cache, CONFIG_PATH);
+    expect(() => require(CONFIG_PATH)).toThrow(/without verified TLS/);
   });
 });

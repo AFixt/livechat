@@ -11,6 +11,14 @@ Architecture decisions referenced below live in [`docs/adr/`](docs/adr/).
 
 ### Changed
 
+- **The database TLS connection checks that the certificate names the host**
+  (`verifyIdentity`), in the app and in the migration config. A certificate the
+  pinned CA issued for another host name was accepted before. The migration
+  config reads `DB_SSL` and `ALLOW_PLAINTEXT_BACKENDS` the way the app does
+  (`1`, `t` and `true` are on; another value is refused), and refuses to run in
+  production without TLS unless `ALLOW_PLAINTEXT_BACKENDS` is set. The
+  self-hosted compose stack's migrate service now sets that opt-out, like its
+  api service, so a fresh stack can migrate.
 - **`engines.node` is `>=22.22.2 <23`** (was `>=22 <23`). `ini` 7.0.0 in the
   lockfile needs `^22.22.2`, and `engine-strict=true` makes `npm ci` fail on an
   older Node 22.

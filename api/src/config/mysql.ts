@@ -25,9 +25,16 @@ export function createSequelize(
   logger: Logger,
 ): Sequelize {
   // TLS is opt-in (DB_SSL) so local docker-compose stays plaintext. When on,
-  // verify the server cert against the provider CA if one was supplied.
+  // verify the server cert against the provider CA if one was supplied, and that
+  // the certificate names the host connected to: mysql2 checks the host name only
+  // when `verifyIdentity` is set, so without it any certificate the CA issued is
+  // accepted for any host. Keep in step with api/src/db/config.cjs.
   const ssl = env.DB_SSL
-    ? { rejectUnauthorized: true, ...(env.DB_SSL_CA !== '' && { ca: env.DB_SSL_CA }) }
+    ? {
+        rejectUnauthorized: true,
+        verifyIdentity: true,
+        ...(env.DB_SSL_CA !== '' && { ca: env.DB_SSL_CA }),
+      }
     : undefined;
   // mysql2 3.27 will not fetch the server's RSA public key over a connection
   // without TLS unless told to (the key could be swapped on the network path).
